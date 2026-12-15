@@ -5,7 +5,9 @@ import { Copy, Download, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FileItem } from "@/types/api";
 import { api, ApiError, formatBytes, formatDate, previewUrl } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { buildLink, channelLinks, LINK_FORMATS, type LinkFormat } from "@/lib/links";
+import { overlayBridge } from "@/lib/overlay";
 import { FileThumb } from "./file-thumb";
 import { TagEditor } from "./tag-editor";
 
@@ -28,6 +30,7 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
   const [editingExpiry, setEditingExpiry] = useState(false);
   const [expiryValue, setExpiryValue] = useState("");
   const [activeFormat, setActiveFormat] = useState<LinkFormat>("url");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (item) {
@@ -85,7 +88,7 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
   }
 
   const doDelete = async () => {
-    if (!window.confirm(`确定删除 ${m.FileName ?? item.name}？此操作不可撤销。`)) return;
+    setConfirmDelete(false);
     try {
       await api.deleteOne(item.name);
       toast.success("已删除");
@@ -124,12 +127,19 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
     }
   }
 
+  const closeDrawer = () => {
+    state.setOpen(false);
+    onClose();
+  };
+  const overlay = overlayBridge(state.isOpen, closeDrawer);
+  if (!overlay.mounted) return null;
+
   return (
     <>
-      <Drawer.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      <Drawer.Backdrop {...overlay.props}>
         <Drawer.Content placement="right" className="w-full max-w-md">
           <Drawer.Dialog>
-            <Drawer.CloseTrigger />
+            <Drawer.CloseTrigger onPress={closeDrawer} />
             <Drawer.Header>
               <Drawer.Heading className="truncate pr-8">{m.FileName ?? item.name}</Drawer.Heading>
             </Drawer.Header>
@@ -301,7 +311,7 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
                   <Button size="sm" variant="ghost" onPress={() => void toggleBlock()}>
                     {m.ListType === "Block" ? "取消屏蔽" : "屏蔽"}
                   </Button>
-                  <Button size="sm" variant="ghost" className="ml-auto text-danger" onPress={() => void doDelete()}>
+                  <Button size="sm" variant="ghost" className="ml-auto text-danger" onPress={() => setConfirmDelete(true)}>
                     <Trash2 className="size-4" /> 删除
                   </Button>
                 </div>
@@ -310,6 +320,15 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
           </Drawer.Dialog>
         </Drawer.Content>
       </Drawer.Backdrop>
+
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="删除这个文件？"
+        description={`将删除 ${m.FileName ?? item.name}，其链接会立即失效且无法恢复。`}
+        confirmLabel="删除文件"
+        onConfirm={() => void doDelete()}
+      />
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Input, Label, ListBox, Modal, Select, TextField, useOverlayState } from "@heroui/react";
+import { Button, Input, Label, ListBox, Modal, Select, TextField, toast, useOverlayState } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
@@ -51,12 +51,12 @@ export function BatchMoveDialog({ ids, onDone }: Props) {
     setBusy(false);
     state.close();
     onDone();
-    if (ok === ids.length) alert(`已移动 ${ok} 个文件`);
-    else alert(`已移动 ${ok}/${ids.length} 个文件`);
+    if (ok === ids.length) toast.success(`已移动 ${ok} 个文件`);
+    else toast.warning(`已移动 ${ok}/${ids.length} 个文件`);
   }
 
   return (
-    <Modal>
+    <Modal state={state}>
       <Button
         variant="secondary"
         size="sm"
@@ -65,7 +65,7 @@ export function BatchMoveDialog({ ids, onDone }: Props) {
       >
         移动 {ids.length > 0 && `(${ids.length})`}
       </Button>
-      <Modal.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      <Modal.Backdrop>
         <Modal.Container size="sm">
           <Modal.Dialog>
             <Modal.CloseTrigger />
@@ -95,7 +95,7 @@ export function BatchMoveDialog({ ids, onDone }: Props) {
               </TextField>
             </Modal.Body>
             <Modal.Footer>
-              <Button slot="close" variant="tertiary">
+              <Button variant="tertiary" onPress={state.close}>
                 取消
               </Button>
               <Button variant="primary" isPending={busy} onPress={() => void submit()}>

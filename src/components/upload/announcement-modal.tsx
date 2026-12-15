@@ -44,8 +44,8 @@ export function AnnouncementModal() {
   if (!config?.announcement) return null;
 
   return (
-    <Modal>
-      <Modal.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen} isDismissable={false}>
+    <Modal state={state}>
+      <Modal.Backdrop isDismissable={false}>
         <Modal.Container size="sm">
           <Modal.Dialog>
             <Modal.CloseTrigger />

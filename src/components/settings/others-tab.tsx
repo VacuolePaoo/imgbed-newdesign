@@ -119,7 +119,7 @@ export function OthersSettingsTab() {
         >
           <Label>允许的目录</Label>
           <Input placeholder="wallpaper,photos,album" />
-          <Description>逗号分隔的目录列表，留空表示不允许浏览任何目录</Description>
+          <Description>逗号分隔的目录列表，留空表示允许所有目录</Description>
         </TextField>
       </SettingsSection>
 

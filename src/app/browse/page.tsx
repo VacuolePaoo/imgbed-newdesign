@@ -3,10 +3,12 @@
 import { Chip, ListBox, Select, SearchField, Spinner } from "@heroui/react";
 import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, ApiError, formatDate, formatBytes } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { FileItem, PublicListResult } from "@/types/api";
 import { SiteHeader } from "@/components/shell";
-import { FileThumb } from "@/components/files/file-thumb";
+import { Lightbox } from "@/components/browse/lightbox";
+import { PublicCard } from "@/components/browse/public-card";
+import { useI18n } from "@/lib/i18n";
 
 const PAGE = 24;
 const TYPES = [
@@ -29,6 +31,8 @@ export default function PublicBrowsePage({
   const [items, setItems] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     void searchParams.then((p) => setDir(p.dir ?? ""));
@@ -74,7 +78,7 @@ export default function PublicBrowsePage({
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl px-4 py-8">
         <div className="mb-6 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{dir ? decodeURIComponent(dir) : "公开文件"}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{dir ? decodeURIComponent(dir) : t("browse.title")}</h1>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <SearchField aria-label="搜索" value={search} onChange={setSearch} className="w-56">
               <SearchField.Group>
@@ -110,7 +114,7 @@ export default function PublicBrowsePage({
 
         {data?.directories?.length ? (
           <section className="mb-6">
-            <h2 className="mb-2 text-sm font-medium text-muted">文件夹</h2>
+            <h2 className="mb-2 text-sm font-medium text-muted">{t("browse.dir")}</h2>
             <div className="flex flex-wrap gap-2">
               {data.directories.map((d) => (
                 <a key={d} href={`/browse?dir=${encodeURIComponent(d.replace(/^\/+|\/+$/g, ""))}`} className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface">
@@ -121,11 +125,15 @@ export default function PublicBrowsePage({
           </section>
         ) : null}
 
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {items.map((f) => (
-            <FileCardPublic key={f.name} item={f} />
+        <section className="columns-2 gap-3 sm:columns-3 md:columns-4 lg:columns-5">
+          {items.map((f, i) => (
+            <PublicCard key={f.name} item={f} onOpen={() => setViewing(i)} />
           ))}
         </section>
+
+        {viewing !== null && (
+          <Lightbox items={items} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
+        )}
 
         {loading && (
           <div className="flex justify-center py-8">
@@ -137,24 +145,5 @@ export default function PublicBrowsePage({
         )}
       </main>
     </>
-  );
-}
-
-function FileCardPublic({ item }: { item: FileItem }) {
-  const name = item.metadata.FileName ?? item.name;
-  return (
-    <a href={`/file/${item.name.split("/").map(encodeURIComponent).join("/")}`} target="_blank" className="group overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="aspect-square overflow-hidden">
-        <FileThumb id={item.name} meta={item.metadata} className="size-full object-cover transition-transform group-hover:scale-105" />
-      </div>
-      <div className="p-2.5">
-        <p className="truncate text-sm" title={name}>
-          {name}
-        </p>
-        <p className="text-xs text-muted">
-          {formatBytes(item.metadata.FileSizeBytes ?? Number(item.metadata.FileSize))} · {formatDate(item.metadata.TimeStamp)}
-        </p>
-      </div>
-    </a>
   );
 }

@@ -168,6 +168,18 @@ export function UploadSettingsPanel({ value, onChange, channels, expiryOptions, 
         </Switch>
       </Section>
 
+      <Section title="上传方式">
+        <Switch isSelected={value.externalMode} onChange={(v) => onChange({ externalMode: v })}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            外链模式（只登记链接，不下载文件）
+          </Switch.Content>
+        </Switch>
+        <Description>开启后上传页改为粘贴链接，文件仍以 external 渠道写入索引，链接保留原始地址。</Description>
+      </Section>
+
       <Section title="链接格式">
         <Select
           aria-label="默认复制格式"

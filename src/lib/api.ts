@@ -1,5 +1,8 @@
 import type {
   ApiToken,
+  AIModel,
+  AIProvider,
+  AISettings,
   Channels,
   DirectoryTreeResult,
   FileItem,
@@ -190,6 +193,24 @@ export const api = {
   ipStats: (start = 0, count = 50) => request<IpStat[]>(`/api/manage/cusConfig/list${qs({ start, count })}`),
   blockIp: (ip: string) => request<string>("/api/manage/cusConfig/blockip", { method: "POST", body: ip }),
   whiteIp: (ip: string) => request<string>("/api/manage/cusConfig/whiteip", { method: "POST", body: ip }),
+  /** 黑名单以逗号分隔的纯文本返回 */
+  blockIpList: async (): Promise<string[]> => {
+    const text = await request<string>("/api/manage/cusConfig/blockipList");
+    return String(text || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  },
+  /** 该接口返回的是索引项 `{ id, metadata }`，统一成 FileItem 的 name 字段 */
+  filesByIp: async (ip: string, start = 0, count = 100): Promise<{ data: FileItem[]; total: number }> => {
+    const res = await request<{ data: Array<{ id?: string; name?: string; metadata: FileItem["metadata"] }>; total: number }>(
+      `/api/manage/cusConfig/files${qs({ ip, start, count })}`,
+    );
+    return {
+      total: res.total ?? 0,
+      data: (res.data || []).map((f) => ({ name: String(f.name ?? f.id ?? ""), metadata: f.metadata })),
+    };
+  },
 
   /* ---------- 公开浏览 ---------- */
   publicList: (params: Query) => request<PublicListResult>(`/api/public/list${qs(params)}`),
@@ -250,6 +271,8 @@ export const api = {
 
   /* ---------- AI 标签 ---------- */
   aiTagConfig: () => request<{ enabled: boolean; maxBatchSize: number; maxImageBytes: number }>("/api/manage/ai/tags"),
+  aiSettings: () => request<AISettings>("/api/manage/sysConfig/ai"),
+  saveAISettings: (payload: AISettings) => json<AISettings>("POST", "/api/manage/sysConfig/ai", payload),
   aiTest: (config: unknown, modelId: string) =>
     json<unknown>("POST", "/api/manage/ai/test", { config, modelId }),
 };

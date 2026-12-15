@@ -17,6 +17,7 @@ import {
 import { Copy, PencilLine, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, ApiError, formatDate } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { ApiToken, TokenPermission } from "@/types/api";
 
 const PERMISSION_LABELS: { id: TokenPermission; label: string }[] = [
@@ -52,6 +53,7 @@ export function TokenManager() {
   const [editing, setEditing] = useState<ApiToken | null>(null);
   const [creating, setCreating] = useState(false);
   const [newToken, setNewToken] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ApiToken | null>(null);
 
   function reload() {
     void api
@@ -63,7 +65,7 @@ export function TokenManager() {
   useEffect(reload, []);
 
   async function remove(t: ApiToken) {
-    if (!window.confirm(`确定删除 Token「${t.name}」？此操作不可撤销。`)) return;
+    setPendingDelete(null);
     try {
       await api.deleteToken(t.id);
       toast.success("Token 已删除");
@@ -120,7 +122,7 @@ export function TokenManager() {
                     <Button isIconOnly size="sm" variant="ghost" aria-label="编辑 Token" onPress={() => setEditing(t)}>
                       <PencilLine className="size-4" />
                     </Button>
-                    <Button isIconOnly size="sm" variant="ghost" aria-label="删除 Token" onPress={() => void remove(t)}>
+                    <Button isIconOnly size="sm" variant="ghost" aria-label="删除 Token" onPress={() => setPendingDelete(t)}>
                       <Trash2 className="size-4" />
                     </Button>
                   </span>
@@ -170,6 +172,17 @@ export function TokenManager() {
         />
       )}
       {newToken && <TokenRevealModal token={newToken} onClose={() => setNewToken(null)} />}
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={`删除 Token「${pendingDelete?.name || ""}」？`}
+        description="删除后使用该 Token 的外部程序会立即失去访问权限，操作不可撤销。"
+        confirmLabel="删除 Token"
+        onConfirm={() => {
+          if (pendingDelete) void remove(pendingDelete);
+        }}
+      />
     </div>
   );
 }

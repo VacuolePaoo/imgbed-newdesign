@@ -76,8 +76,8 @@ export function ChannelEditorButton({
         {editing ? <Copy className="size-3.5" /> : <Plus className="size-4" />}
         {editing ? "编辑" : "添加渠道"}
       </Button>
-      <Modal>
-        <Modal.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      <Modal state={state}>
+        <Modal.Backdrop>
           <Modal.Container size="lg">
             <Modal.Dialog>
               <Modal.CloseTrigger />

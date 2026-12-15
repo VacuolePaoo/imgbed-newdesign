@@ -19,6 +19,15 @@ export interface UploadEntry {
   url?: string;
   error?: string;
   fileType?: string;
+  /** 文件夹上传时的相对路径 */
+  relativePath?: string;
+  /** 实际写入的目标目录（基础目录 + 相对目录） */
+  folder?: string;
+  /** 本条使用的上传渠道（外链模式为 external） */
+  channel?: string;
+  retryCount?: number;
+  phase?: string;
+  externalUrl?: string;
 }
 
 interface Props {
@@ -67,12 +76,20 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
         <p className="truncate text-sm font-medium" title={item.name}>
           {item.name}
         </p>
+        {item.folder && (
+          <p className="truncate text-[11px] text-muted" title={`目标目录：${item.folder}`}>
+            /{item.folder}
+          </p>
+        )}
         {item.status === "uploading" ? (
-          <ProgressBar aria-label="上传进度" value={item.progress} size="sm" className="mt-1.5 w-full max-w-xs">
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
+          <div className="mt-0.5">
+            <ProgressBar aria-label="上传进度" value={item.progress} size="sm" className="w-full max-w-xs">
+              <ProgressBar.Track>
+                <ProgressBar.Fill />
+              </ProgressBar.Track>
+            </ProgressBar>
+            {item.phase && <p className="mt-0.5 text-[11px] text-muted">{item.phase}</p>}
+          </div>
         ) : item.status === "error" ? (
           <p className="truncate text-xs text-danger" title={item.error}>
             {item.error}
@@ -156,9 +173,9 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
             <X className="size-4" />
           </Button>
         )}
-        {item.status === "done" && (
-          <Modal>
-            <Modal.Backdrop isOpen={preview.isOpen} onOpenChange={preview.setOpen}>
+        {item.status === "done" && item.fileId && (
+          <Modal state={preview}>
+            <Modal.Backdrop>
               <Modal.Container size="lg">
                 <Modal.Dialog>
                   <Modal.CloseTrigger />

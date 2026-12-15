@@ -86,10 +86,11 @@ export function DedupReport({ report, onDeleted }: { report: DedupResult; onDele
         </div>
       ))}
 
-      <AlertDialog.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      {state.isOpen && (
+      <AlertDialog.Backdrop defaultOpen onOpenChange={(open) => { if (!open) state.close(); }}>
         <AlertDialog.Container>
           <AlertDialog.Dialog className="sm:max-w-[420px]">
-            <AlertDialog.CloseTrigger />
+            <AlertDialog.CloseTrigger onPress={() => state.close()} />
             <AlertDialog.Header>
               <AlertDialog.Icon status="danger" />
               <AlertDialog.Heading>删除这个副本？</AlertDialog.Heading>
@@ -99,7 +100,7 @@ export function DedupReport({ report, onDeleted }: { report: DedupResult; onDele
               <p className="mt-2">该操作会永久删除文件内容，不可恢复。</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
+              <Button variant="tertiary" onPress={() => state.close()}>
                 取消
               </Button>
               <Button variant="danger" isPending={!!busy} onPress={() => pending && void remove(pending)}>
@@ -109,6 +110,7 @@ export function DedupReport({ report, onDeleted }: { report: DedupResult; onDele
           </AlertDialog.Dialog>
         </AlertDialog.Container>
       </AlertDialog.Backdrop>
+      )}
     </div>
   );
 }

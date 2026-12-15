@@ -1,7 +1,7 @@
 "use client";
 
 import { Breadcrumbs, Button, Dropdown, ListBox, SearchField, Select, ToggleButton, ToggleButtonGroup, Tooltip } from "@heroui/react";
-import { ArrowDownAZ, ArrowUpAZ, Filter, LayoutGrid, List, X } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Filter, FolderTree, LayoutGrid, List, X } from "lucide-react";
 import type { Channels } from "@/types/api";
 import type { Filters, SortField, SortOrder } from "@/hooks/use-file-browser";
 
@@ -21,6 +21,7 @@ interface Props {
   sort: { field: SortField; order: SortOrder };
   onSort: (s: { field: SortField; order: SortOrder }) => void;
   channels: Channels | null;
+  onOpenDirs?: () => void;
 }
 
 const SORT_FIELDS: { id: SortField; label: string }[] = [
@@ -31,7 +32,7 @@ const SORT_FIELDS: { id: SortField; label: string }[] = [
 
 /** 工具栏：面包屑、搜索（#标签 语法）、筛选、排序、视图 */
 export function BrowserToolbar(props: Props) {
-  const { dir, onDir, search, onSearch, recursive, onRecursive, view, onView, filters, onFilters, sort, onSort, channels } = props;
+  const { dir, onDir, search, onSearch, recursive, onRecursive, view, onView, filters, onFilters, sort, onSort, channels, onOpenDirs } = props;
   const parts = dir.split("/").filter(Boolean);
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
@@ -56,6 +57,12 @@ export function BrowserToolbar(props: Props) {
           })}
         </Breadcrumbs>
         <div className="ml-auto flex items-center gap-2">
+          {onOpenDirs && (
+            <Button size="sm" variant="secondary" className="md:hidden" aria-label="打开目录列表" onPress={onOpenDirs}>
+              <FolderTree className="size-4" />
+              目录
+            </Button>
+          )}
           <ToggleButtonGroup aria-label="视图">
             <ToggleButton isIconOnly aria-label="网格" isSelected={view === "grid"} onChange={() => onView("grid")}>
               <LayoutGrid className="size-4" />

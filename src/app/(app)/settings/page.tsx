@@ -1,22 +1,25 @@
 "use client";
 
 import { Spinner, Tabs, type Key } from "@heroui/react";
-import { CloudUpload, Gauge, Globe, Settings2, ShieldCheck } from "lucide-react";
+import { CloudUpload, Gauge, Globe, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader, SiteHeader } from "@/components/shell";
+import { AISettingsTab } from "@/components/settings/ai-tab";
 import { OthersSettingsTab } from "@/components/settings/others-tab";
 import { PageSettingsTab } from "@/components/settings/page-tab";
 import { SecuritySettingsTab } from "@/components/settings/security-tab";
 import { StatusSettingsTab } from "@/components/settings/status-tab";
 import { UploadSettingsTab } from "@/components/settings/upload-tab";
 import { useSession } from "@/hooks/use-session";
+import { useI18n } from "@/lib/i18n";
 
 const TABS = [
-  { key: "status", label: "系统状态", icon: Gauge },
-  { key: "upload", label: "上传设置", icon: CloudUpload },
-  { key: "security", label: "安全设置", icon: ShieldCheck },
-  { key: "page", label: "页面设置", icon: Globe },
-  { key: "others", label: "其它设置", icon: Settings2 },
+  { key: "status", labelKey: "settings.status", icon: Gauge },
+  { key: "upload", labelKey: "settings.upload", icon: CloudUpload },
+  { key: "security", labelKey: "settings.security", icon: ShieldCheck },
+  { key: "page", labelKey: "settings.page", icon: Globe },
+  { key: "ai", labelKey: "settings.ai", icon: Sparkles },
+  { key: "others", labelKey: "settings.others", icon: Settings2 },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -31,6 +34,7 @@ function readHash(): TabKey {
 
 export default function SettingsPage() {
   const { isAdmin, loading } = useSession();
+  const { t } = useI18n();
   const [tab, setTab] = useState<TabKey>("status");
   const [vertical, setVertical] = useState(false);
 
@@ -78,7 +82,7 @@ export default function SettingsPage() {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl px-4 py-8">
-        <PageHeader title="系统设置" description="调整站点、上传、安全与系统行为，修改后需点击保存生效" />
+        <PageHeader title={t("settings.title")} description={t("settings.desc")} />
 
         <Tabs
           orientation={vertical ? "vertical" : "horizontal"}
@@ -94,7 +98,7 @@ export default function SettingsPage() {
                   <Tabs.Tab key={item.key} id={item.key}>
                     <span className="flex items-center gap-2 whitespace-nowrap">
                       <Icon className="size-4" />
-                      {item.label}
+                      {t(item.labelKey)}
                     </span>
                     <Tabs.Indicator />
                   </Tabs.Tab>
@@ -114,6 +118,9 @@ export default function SettingsPage() {
           </Tabs.Panel>
           <Tabs.Panel id="page" className="min-w-0">
             <PageSettingsTab />
+          </Tabs.Panel>
+          <Tabs.Panel id="ai" className="min-w-0">
+            <AISettingsTab />
           </Tabs.Panel>
           <Tabs.Panel id="others" className="min-w-0">
             <OthersSettingsTab />

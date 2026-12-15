@@ -5,6 +5,7 @@ import { Settings2 } from "lucide-react";
 import type { Channels } from "@/types/api";
 import type { UploadOptions } from "@/hooks/use-uploader";
 import { UploadSettingsPanel } from "./upload-settings-panel";
+import { useI18n } from "@/lib/i18n";
 
 interface Props {
   value: UploadOptions;
@@ -16,14 +17,15 @@ interface Props {
 
 export function UploadSettingsDrawer({ value, onChange, channels, expiryOptions, dirSuggestions }: Props) {
   const state = useOverlayState();
+  const { t } = useI18n();
 
   return (
-    <>
+    <Drawer state={state}>
       <Button variant="secondary" onPress={state.open}>
         <Settings2 className="size-4" />
-        上传设置
+        {t("upload.settings")}
       </Button>
-      <Drawer.Backdrop isOpen={state.isOpen} onOpenChange={state.setOpen}>
+      <Drawer.Backdrop>
         <Drawer.Content placement="right" className="w-full max-w-md">
           <Drawer.Dialog>
             <Drawer.CloseTrigger />
@@ -47,6 +49,6 @@ export function UploadSettingsDrawer({ value, onChange, channels, expiryOptions,
           </Drawer.Dialog>
         </Drawer.Content>
       </Drawer.Backdrop>
-    </>
+    </Drawer>
   );
 }

@@ -195,3 +195,55 @@ export interface IpStat {
   address: string;
   count: number;
 }
+
+/* ---------- AI 设置 ---------- */
+export interface AIProvider {
+  id: string;
+  name: string;
+  protocol: "openai-compatible";
+  baseUrl: string;
+  enabled: boolean;
+  credential: { source: "stored"; configured: boolean; maskedKey: string };
+  /** 仅提交时使用：写入或清除 API Key */
+  apiKey?: string;
+  clearApiKey?: boolean;
+}
+
+export interface AIModel {
+  id: string;
+  providerId: string;
+  model: string;
+  vision: boolean;
+  structuredOutput: "none" | "json";
+  maxOutputTokens: number;
+}
+
+export interface AITagCapability {
+  enabled: boolean;
+  autoTagOnUpload: boolean;
+  modelId: string;
+  promptId: string;
+  language: "zh-CN" | "en";
+  maxTags: number;
+  preferredTags: string[];
+}
+
+export interface AIExecution {
+  requestDeadlineMs: number;
+  providerTimeoutMs: number;
+  maxBatchSize: number;
+  concurrency: number;
+}
+
+export interface AISettings {
+  schemaVersion: number;
+  revision: number;
+  enabled: boolean;
+  providers: AIProvider[];
+  models: AIModel[];
+  promptOverrides: Record<string, { template: string }>;
+  capabilities: { "image.tags": AITagCapability };
+  execution: AIExecution;
+  defaults?: { tagPrompt: string };
+  canStoreCredentials?: boolean;
+}

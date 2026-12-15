@@ -5,7 +5,9 @@ import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader, SiteHeader } from "@/components/shell";
 import { AnnouncementModal } from "@/components/upload/announcement-modal";
+import { BackgroundLayer } from "@/components/upload/background-layer";
 import { DropZone } from "@/components/upload/drop-zone";
+import { ExternalLinks } from "@/components/upload/external-links";
 import { UploadHistory } from "@/components/upload/upload-history";
 import { UploadQueue } from "@/components/upload/upload-queue";
 import { UploadSettingsDrawer } from "@/components/upload/upload-settings-drawer";
@@ -13,12 +15,15 @@ import { UrlFetchBar } from "@/components/upload/url-fetch-bar";
 import { loadUploadOptions, saveUploadOptions, useUploader, type UploadOptions } from "@/hooks/use-uploader";
 import { useSession } from "@/hooks/use-session";
 import { useSite } from "@/hooks/use-site";
+import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/api";
+import { filesToUploadEntries, type UploadEntryFile } from "@/lib/directory";
 import type { Channels } from "@/types/api";
 
 export default function UploadPage() {
   const { state, loading: sessionLoading } = useSession();
   const { config } = useSite();
+  const { t } = useI18n();
   const [channels, setChannels] = useState<Channels | null>(null);
   const [dirSuggestions, setDirSuggestions] = useState<string[]>([]);
   const [opts, setOpts] = useState<UploadOptions>(loadUploadOptions);
@@ -55,28 +60,34 @@ export default function UploadPage() {
   );
 
   const addFiles = useCallback(
-    (files: File[]) => {
-      if (!files.length) return;
-      uploader.add(files);
+    (entries: UploadEntryFile[]) => {
+      if (!entries.length) return;
+      uploader.add(entries);
       void uploader.start(opts);
     },
     [uploader, opts],
   );
 
-  // 粘贴板
+  // 粘贴板：文件直接入队，纯链接自动抓取后入队
   useEffect(() => {
     function onPaste(e: ClipboardEvent) {
       if (e.clipboardData?.files?.length) {
         e.preventDefault();
-        addFiles(Array.from(e.clipboardData.files));
-      } else {
-        const text = e.clipboardData?.getData("text");
-        if (text && /^https?:\/\/\S+$/i.test(text.trim()) && !window.confirm("粘贴的是链接，是否抓取该链接的文件？")) return;
+        addFiles(filesToUploadEntries(e.clipboardData.files));
+        return;
       }
+      const text = e.clipboardData?.getData("text")?.trim();
+      if (!text || !/^https?:\/\/\S+$/i.test(text)) return;
+      e.preventDefault();
+      void uploader
+        .addFromUrl([text])
+        .then(() => uploader.start(opts))
+        .then(() => toast.success("链接内容已加入上传队列"))
+        .catch(() => toast.danger("无法获取该链接的内容"));
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [addFiles]);
+  }, [addFiles, uploader, opts]);
 
   // 全窗口拖放高亮
   useEffect(() => {
@@ -97,10 +108,11 @@ export default function UploadPage() {
   return (
     <>
       <SiteHeader />
+      <BackgroundLayer value={config?.uploadBkImg} interval={config?.bkInterval} opacity={config?.bkOpacity} />
       <main className="mx-auto w-full max-w-4xl px-4 py-8">
         <PageHeader
-          title="上传文件"
-          description="拖放、选择或粘贴文件，上传后即可复制链接"
+          title={t("upload.title")}
+          description={t("upload.desc")}
           actions={
             <>
               {config?.fileExpiry?.enabled && <Chip size="sm" variant="soft" color="accent">支持有效期</Chip>}
@@ -116,11 +128,19 @@ export default function UploadPage() {
         />
 
         <div className="flex flex-col gap-5">
-          <DropZone onFiles={addFiles} className={dragOver ? "ring-2 ring-accent" : ""} />
+          {!opts.externalMode && <DropZone onFiles={addFiles} className={dragOver ? "ring-2 ring-accent" : ""} />}
+          {opts.externalMode && (
+            <ExternalLinks
+              onAdd={(urls) => {
+                uploader.addExternalUrls(urls);
+                void uploader.start(opts);
+              }}
+            />
+          )}
           <UrlFetchBar
             onSubmit={async (url) => {
               try {
-                await uploader.addFromUrl(url);
+                await uploader.addFromUrl([url]);
                 toast.success("已加入上传队列");
                 void uploader.start(opts);
               } catch {

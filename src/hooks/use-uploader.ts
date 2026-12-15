@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { uploadFile, UploadError, type CompressConfig, type UploadParams } from "@/lib/upload";
+import { getRelativeDirectory, joinUploadFolder, type UploadEntryFile } from "@/lib/directory";
+import { isCanceled, uploadFile, type CompressConfig, type UploadParams } from "@/lib/upload";
 import type { UploadEntry } from "@/components/upload/upload-item";
 
 export interface UploadOptions extends UploadParams {
@@ -10,6 +11,8 @@ export interface UploadOptions extends UploadParams {
   useCustomUrl: boolean;
   customUrlPrefix: string;
   copyFormat: "url" | "md" | "html" | "ubb";
+  /** 外链模式：只登记链接，不下载内容 */
+  externalMode: boolean;
 }
 
 export const DEFAULT_UPLOAD_OPTIONS: UploadOptions = {
@@ -21,10 +24,14 @@ export const DEFAULT_UPLOAD_OPTIONS: UploadOptions = {
   useCustomUrl: false,
   customUrlPrefix: "",
   copyFormat: "url",
+  externalMode: false,
 };
 
 const STORAGE_KEY = "uploadSettings";
 const HISTORY_KEY = "uploadHistory";
+const MAX_CONCURRENT_UPLOADS = 6;
+const MAX_AUTO_RETRY = 10;
+const RETRY_DELAY = 12_000;
 
 export function loadUploadOptions(): UploadOptions {
   if (typeof window === "undefined") return DEFAULT_UPLOAD_OPTIONS;
@@ -61,124 +68,321 @@ export function loadHistory(): HistoryItem[] {
 }
 
 /** 模块级暂存待上传 File，避免把大对象放进 React state */
-const fileMap = new Map<string, File>();
+const fileMap = new Map<string, { file: File; relativePath: string; externalUrl?: string }>();
 
 interface Uploader {
   items: UploadEntry[];
   history: HistoryItem[];
-  add: (files: File[], folder?: string) => void;
+  add: (entries: UploadEntryFile[]) => void;
+  addFiles: (files: File[]) => void;
+  addExternalUrls: (urls: string[]) => void;
   remove: (key: string) => void;
   clearDone: () => void;
   clearHistory: () => void;
   start: (opts: UploadOptions) => Promise<void>;
-  addFromUrl: (url: string) => Promise<void>;
+  addFromUrl: (urls: string[]) => Promise<void>;
   retry: (key: string, opts: UploadOptions) => Promise<void>;
+  retryFailed: (opts: UploadOptions) => Promise<void>;
 }
+
+let seq = 0;
+const nextKey = () => `${Date.now()}-${(seq++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
 export function useUploader(urlPrefix?: string): Uploader {
   const [items, setItems] = useState<UploadEntry[]>([]);
-  const [history, setHistory] = useState<HistoryItem[]>(() => loadHistory());
+  // 静态导出时首帧在服务端渲染，不能读 localStorage，否则 hydration 不一致
+  const [history, setHistory] = useState<HistoryItem[]>([]);
 
-  const patch = useCallback((key: string, p: Partial<UploadEntry>) => {
-    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...p } : it)));
+  useEffect(() => {
+    setHistory(loadHistory());
   }, []);
 
-  /** 记录所有尚未完成的条目 key，供 start 在 state 更新前就能取到 */
-  const pendingKeys = useRef<Set<string>>(new Set());
+  const itemsRef = useRef<UploadEntry[]>([]);
+  itemsRef.current = items;
+  const optsRef = useRef<UploadOptions>(DEFAULT_UPLOAD_OPTIONS);
+  const queueRef = useRef<string[]>([]);
+  const activeRef = useRef(0);
+  const pumpingRef = useRef(false);
+  const aborts = useRef(new Map<string, AbortController>());
+  const retryTimers = useRef(new Map<string, number>());
 
-  const add = useCallback((files: File[]) => {
-    const entries = files.map((f) => {
-      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      fileMap.set(key, f);
-      pendingKeys.current.add(key);
-      return { key, name: f.name, size: f.size, status: "pending" as const, progress: 0, fileType: f.type };
+  /** 同步更新 ref 与 state：调用方紧接着读取 itemsRef 也能拿到最新列表（add → start 连续调用） */
+  const commit = useCallback((updater: (prev: UploadEntry[]) => UploadEntry[]) => {
+    const next = updater(itemsRef.current);
+    itemsRef.current = next;
+    setItems(next);
+    return next;
+  }, []);
+
+  const patch = useCallback(
+    (key: string, p: Partial<UploadEntry>) => {
+      commit((prev) => prev.map((it) => (it.key === key ? { ...it, ...p } : it)));
+    },
+    [commit],
+  );
+
+  const pushHistory = useCallback((entry: UploadEntry) => {
+    if (!entry.url) return;
+    setHistory((prev) => {
+      const next = [{ name: entry.name, url: entry.url!, time: Date.now(), type: entry.fileType }, ...prev].slice(0, 100);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
     });
-    setItems((prev) => [...prev, ...entries]);
   }, []);
 
-  const remove = useCallback((key: string) => {
-    fileMap.delete(key);
-    pendingKeys.current.delete(key);
-    setItems((prev) => prev.filter((it) => it.key !== key));
-  }, []);
+  const resolveUrl = useCallback(
+    (entry: UploadEntry, first: { src?: string; publicUrl?: string }) => {
+      if (entry.externalUrl) return entry.externalUrl;
+      const opts = optsRef.current;
+      const id = (first?.src || "").replace(/^\/file\//, "");
+      if (first?.publicUrl) return first.publicUrl;
+      const base = opts.useCustomUrl
+        ? opts.customUrlPrefix.replace(/\/?$/, "/")
+        : urlPrefix || `${location.origin}/file/`;
+      return `${base.replace(/\/?$/, "/")}${id}`;
+    },
+    [urlPrefix],
+  );
+
+  const scheduleRetry = useCallback((key: string, attempt: number) => {
+    const timer = window.setTimeout(() => {
+      retryTimers.current.delete(key);
+      const entry = itemsRef.current.find((it) => it.key === key);
+      const opts = optsRef.current;
+      if (!entry || !opts.autoRetry || entry.status !== "error") return;
+      queueRef.current.push(key);
+      void pumpRef.current();
+    }, RETRY_DELAY);
+    retryTimers.current.set(key, timer);
+    patch(key, { retryCount: attempt, error: `${itemsRef.current.find((i) => i.key === key)?.error || "上传失败"}（${RETRY_DELAY / 1000}s 后自动重试 ${attempt}/${MAX_AUTO_RETRY}）` });
+  }, [patch]);
+
+  const runOne = useCallback(
+    async (key: string) => {
+      const stored = fileMap.get(key);
+      const entry = itemsRef.current.find((it) => it.key === key);
+      if (!stored || !entry) return;
+      const opts = optsRef.current;
+      const controller = new AbortController();
+      aborts.current.set(key, controller);
+
+      // 目标目录与渠道在此处即时计算，避免依赖上一轮 setState 的时序
+      const targetFolder = stored.externalUrl ? opts.uploadFolder : joinUploadFolder(opts.uploadFolder || "", getRelativeDirectory(stored.relativePath));
+      const targetChannel = stored.externalUrl ? "external" : entry.channel || opts.uploadChannel;
+
+      patch(key, { status: "uploading", progress: 0, error: undefined, folder: targetFolder, channel: targetChannel });
+
+      try {
+        const result = await uploadFile(
+          stored.file,
+          {
+            ...opts,
+            uploadChannel: targetChannel,
+            uploadFolder: targetFolder,
+            externalUrl: stored.externalUrl,
+          },
+          opts.compress,
+          {
+            signal: controller.signal,
+            onProgress: (p, phase) =>
+              patch(key, { progress: p, ...(phase === "merge" ? { phase: "正在合并分片…" } : { phase: undefined }) }),
+          },
+        );
+        const first = result[0] || {};
+        const url = resolveUrl(entry, first);
+        const fileId = entry.externalUrl ? undefined : (first.src || "").replace(/^\/file\//, "");
+        const done: UploadEntry = { ...entry, status: "done", progress: 100, fileId, url, error: undefined, phase: undefined };
+        patch(key, done);
+        pushHistory(done);
+        fileMap.delete(key);
+      } catch (e) {
+        if (isCanceled(e)) {
+          patch(key, { status: "pending", progress: 0, error: "已取消" });
+          return;
+        }
+        const message = e instanceof ApiError || e instanceof Error ? e.message : "上传失败";
+        patch(key, { status: "error", error: message });
+        const attempt = (entry.retryCount || 0) + 1;
+        if (opts.autoRetry && !entry.externalUrl && attempt <= MAX_AUTO_RETRY) scheduleRetry(key, attempt);
+      } finally {
+        aborts.current.delete(key);
+      }
+    },
+    [patch, pushHistory, resolveUrl, scheduleRetry],
+  );
+
+  const pump = useCallback(async () => {
+    if (pumpingRef.current) return;
+    pumpingRef.current = true;
+    try {
+      for (;;) {
+        if (activeRef.current >= MAX_CONCURRENT_UPLOADS) break;
+        const key = queueRef.current.shift();
+        if (!key) break;
+        activeRef.current++;
+        void runOne(key).finally(() => {
+          activeRef.current = Math.max(0, activeRef.current - 1);
+          void pump();
+        });
+      }
+    } finally {
+      pumpingRef.current = false;
+    }
+  }, [runOne]);
+
+  const pumpRef = useRef(pump);
+  pumpRef.current = pump;
+
+  const enqueue = useCallback(
+    (keys: string[]) => {
+      queueRef.current.push(...keys);
+      void pumpRef.current();
+    },
+    [],
+  );
+
+  const add = useCallback(
+    (entries: UploadEntryFile[]) => {
+      if (!entries.length) return [];
+      const created: UploadEntry[] = entries.map(({ file, relativePath }) => {
+        const key = nextKey();
+        fileMap.set(key, { file, relativePath });
+        return {
+          key,
+          name: file.name,
+          size: file.size,
+          status: "pending",
+          progress: 0,
+          fileType: file.type,
+          relativePath,
+        };
+      });
+      commit((prev) => [...prev, ...created]);
+      return created;
+    },
+    [commit],
+  );
+
+  const addFiles = useCallback(
+    (files: File[]) => add(files.map((file) => ({ file, relativePath: file.name }))),
+    [add],
+  );
+
+  const addExternalUrls = useCallback(
+    (urls: string[]) => {
+      const valid = urls.map((u) => u.trim()).filter((u) => /^https?:\/\/[^\s]+$/.test(u));
+      if (!valid.length) return [];
+      const created: UploadEntry[] = valid.map((url) => {
+        const key = nextKey();
+        const name = url.split("/").pop()?.split("?")[0] || `external-${key}`;
+        fileMap.set(key, { file: new File([], name, { type: "text/plain" }), relativePath: name, externalUrl: url });
+        return {
+          key,
+          name,
+          size: 0,
+          status: "pending" as const,
+          progress: 0,
+          fileType: "text/plain",
+          channel: "external",
+          externalUrl: url,
+        };
+      });
+      commit((prev) => [...prev, ...created]);
+      return created;
+    },
+    [commit],
+  );
+
+  const remove = useCallback(
+    (key: string) => {
+      aborts.current.get(key)?.abort();
+      aborts.current.delete(key);
+      const timer = retryTimers.current.get(key);
+      if (timer) window.clearTimeout(timer);
+      retryTimers.current.delete(key);
+      fileMap.delete(key);
+      queueRef.current = queueRef.current.filter((k) => k !== key);
+      commit((prev) => prev.filter((it) => it.key !== key));
+    },
+    [commit],
+  );
 
   const clearDone = useCallback(() => {
-    setItems((prev) => {
-      prev.forEach((it) => it.status === "done" && fileMap.delete(it.key));
-      return prev.filter((it) => it.status !== "done");
-    });
-  }, []);
+    commit((prev) => prev.filter((it) => it.status !== "done"));
+  }, [commit]);
 
   const clearHistory = useCallback(() => {
     setHistory([]);
     localStorage.removeItem(HISTORY_KEY);
   }, []);
 
-  const pushHistory = useCallback((e: UploadEntry) => {
-    if (!e.url) return;
-    setHistory((prev) => {
-      const next = [{ name: e.name, url: e.url!, time: Date.now(), type: e.fileType }, ...prev].slice(0, 100);
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const upload = useCallback(
-    async (entry: UploadEntry, opts: UploadOptions) => {
-      const file = fileMap.get(entry.key);
-      if (!file) return;
-      patch(entry.key, { status: "uploading", progress: 0, error: undefined });
-      try {
-        const result = await uploadFile(file, opts, opts.compress, (p, phase) =>
-          patch(entry.key, { progress: p, ...(phase === "merge" ? { error: "正在合并分片…" } : {}) }),
-        );
-        const first = result[0];
-        const id = (first?.src || "").replace(/^\/file\//, "");
-        const root = opts.useCustomUrl ? opts.customUrlPrefix.replace(/\/?$/, "/") : urlPrefix || `${location.origin}/file/`;
-        const url = first?.publicUrl || `${root.replace(/\/?$/, "/")}${id}`;
-        const done: UploadEntry = { ...entry, status: "done", progress: 100, fileId: id, url, error: undefined };
-        patch(entry.key, done);
-        fileMap.delete(entry.key);
-        pushHistory(done);
-      } catch (e) {
-        patch(entry.key, {
-          status: "error",
-          error: e instanceof UploadError || e instanceof ApiError ? e.message : "上传失败",
-        });
-      }
-    },
-    [patch, pushHistory, urlPrefix],
-  );
-
+  /** 把待上传项按当前设置计算目标目录后入队 */
   const start = useCallback(
     async (opts: UploadOptions) => {
-      // 从 ref 读取待上传 key，避免闭包里的 items 快照过期
-      const keys = Array.from(pendingKeys.current);
-      for (const key of keys) {
-        pendingKeys.current.delete(key);
-        const file = fileMap.get(key);
-        if (!file) continue;
-        await upload({ key, name: file.name, size: file.size, status: "pending", progress: 0, fileType: file.type }, opts);
-      }
+      optsRef.current = opts;
+      const targets = itemsRef.current.filter((it) => it.status === "pending" || it.status === "error");
+      if (!targets.length) return;
+      const targetKeys = new Set(targets.map((t) => t.key));
+
+      // 目录与渠道会在 runOne 中即时计算，这里只重置状态
+      commit((prev) =>
+        prev.map((it) => {
+          if (!targetKeys.has(it.key)) return it;
+          const stored = fileMap.get(it.key);
+          return {
+            ...it,
+            status: "pending" as const,
+            error: undefined,
+            retryCount: 0,
+            folder:
+              stored && !stored.externalUrl
+                ? joinUploadFolder(opts.uploadFolder || "", getRelativeDirectory(stored.relativePath))
+                : opts.uploadFolder,
+          };
+        }),
+      );
+      enqueue(targets.map((t) => t.key));
     },
-    [upload],
+    [commit, enqueue],
   );
 
   const retry = useCallback(
     async (key: string, opts: UploadOptions) => {
-      const it = items.find((x) => x.key === key);
-      if (it) await upload(it, opts);
+      optsRef.current = opts;
+      patch(key, { status: "pending", error: undefined, retryCount: 0 });
+      enqueue([key]);
     },
-    [items, upload],
+    [enqueue, patch],
+  );
+
+  const retryFailed = useCallback(
+    async (opts: UploadOptions) => {
+      optsRef.current = opts;
+      const keys = itemsRef.current.filter((it) => it.status === "error").map((it) => it.key);
+      if (!keys.length) return;
+      commit((prev) => prev.map((it) => (keys.includes(it.key) ? { ...it, status: "pending" as const, error: undefined, retryCount: 0 } : it)));
+      enqueue(keys);
+    },
+    [commit, enqueue],
   );
 
   const addFromUrl = useCallback(
-    async (url: string) => {
-      const { blob, name } = await api.fetchRemote(url);
-      add([new File([blob], name, { type: blob.type })]);
+    async (urls: string[]) => {
+      const valid = urls.map((u) => u.trim()).filter((u) => /^https?:\/\/[^\s]+$/.test(u));
+      if (!valid.length) return;
+      const files: File[] = [];
+      for (const url of valid) {
+        const { blob, name } = await api.fetchRemote(url);
+        files.push(new File([blob], name, { type: blob.type }));
+      }
+      addFiles(files);
     },
-    [add],
+    [addFiles],
   );
 
-  return { items, history, add, remove, clearDone, clearHistory, start, addFromUrl, retry };
+  return { items, history, add, addFiles, addExternalUrls, remove, clearDone, clearHistory, start, addFromUrl, retry, retryFailed };
 }

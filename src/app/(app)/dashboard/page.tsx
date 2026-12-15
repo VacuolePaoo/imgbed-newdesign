@@ -1,31 +1,47 @@
 "use client";
 
-import { Spinner, toast } from "@heroui/react";
+import { Button, Spinner, toast } from "@heroui/react";
 import type { Selection } from "@heroui/react";
 import { FolderX, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, PageHeader, SiteHeader } from "@/components/shell";
 import { BatchBar } from "@/components/files/batch-bar";
 import { BatchMoveDialog } from "@/components/files/batch-move-dialog";
+import { BatchTagDialog } from "@/components/files/batch-tag-dialog";
+import { AITagPanel } from "@/components/files/ai-tag-panel";
+import { MobileActionSheet, type SheetAction } from "@/components/files/mobile-action-sheet";
+import { MobileDirectoryDrawer } from "@/components/files/mobile-directory-drawer";
 import { BrowserToolbar, type ViewMode } from "@/components/files/browser-toolbar";
+import { DragSelectArea } from "@/components/files/drag-select-area";
 import { FileCard } from "@/components/files/file-card";
 import { FolderCard } from "@/components/files/folder-card";
 import { FileDetailDrawer } from "@/components/files/file-detail-drawer";
 import { FileTable } from "@/components/files/file-table";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useFileBrowser } from "@/hooks/use-file-browser";
 import { useSession } from "@/hooks/use-session";
 import { useSite } from "@/hooks/use-site";
-import { api, fileUrl } from "@/lib/api";
+import { api, fileUrl, previewUrl } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { downloadZip } from "@/lib/zip";
 import type { Channels, FileItem } from "@/types/api";
 
 export default function DashboardPage() {
   const { isAdmin, loading: sessionLoading } = useSession();
   const { config } = useSite();
+  const { t } = useI18n();
   const browser = useFileBrowser();
   const [view, setView] = useState<ViewMode>("grid");
   const [selected, setSelected] = useState<Selection>(new Set());
   const [detail, setDetail] = useState<FileItem | null>(null);
   const [channels, setChannels] = useState<Channels | null>(null);
+  const [pending, setPending] = useState<null | { kind: "delete" } | { kind: "list"; type: "block" | "white" }>(null);
+  const [tagOpen, setTagOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [zipping, setZipping] = useState(false);
+  const [dirsOpen, setDirsOpen] = useState(false);
+  const [sheetItem, setSheetItem] = useState<FileItem | null>(null);
+  const [singleDelete, setSingleDelete] = useState<FileItem | null>(null);
 
   useEffect(() => {
     if (!sessionLoading && !isAdmin) window.location.href = "/login";
@@ -58,7 +74,7 @@ export default function DashboardPage() {
 
   async function batchDelete() {
     if (!selectedIds.length) return;
-    if (!window.confirm(`确定删除 ${selectedIds.length} 个文件？此操作不可撤销。`)) return;
+    setPending(null);
     try {
       await api.deleteBatch(selectedIds);
       toast.success("批量删除成功");
@@ -72,8 +88,8 @@ export default function DashboardPage() {
 
   async function batchSetListType(type: "block" | "white") {
     if (!selectedIds.length) return;
+    setPending(null);
     const verb = type === "block" ? "屏蔽" : "加入白名单";
-    if (!window.confirm(`确定${verb} ${selectedIds.length} 个文件？`)) return;
     let ok = 0;
     for (const id of selectedIds) {
       try {
@@ -86,6 +102,54 @@ export default function DashboardPage() {
     setSelected(new Set());
     await browser.refresh();
   }
+
+  async function zipSelected() {
+    if (!selectedIds.length) return;
+    setZipping(true);
+    try {
+      const entries = selectedIds.map((id) => ({ name: id.split("/").pop() || id, url: fileUrl(urlPrefix, id) }));
+      await downloadZip(entries, `files-${Date.now()}`);
+      toast.success(`已打包 ${entries.length} 个文件`);
+    } catch (e) {
+      toast.danger(e instanceof Error ? e.message : "打包失败");
+    } finally {
+      setZipping(false);
+    }
+  }
+
+  const handleSheetAction = (id: string) => {
+    const item = sheetItem;
+    if (!item) return;
+    if (id === "preview") setDetail(item);
+    if (id === "copy") void copyLinks([item.name]);
+    if (id === "tag") {
+      setSelected(new Set([item.name]));
+      setTagOpen(true);
+    }
+    if (id === "download") window.open(previewUrl(item.name), "_blank");
+    if (id === "delete") setSingleDelete(item);
+  };
+
+  async function deleteSingle() {
+    const item = singleDelete;
+    setSingleDelete(null);
+    if (!item) return;
+    try {
+      await api.deleteOne(item.name);
+      toast.success("已删除");
+      await browser.refresh();
+    } catch {
+      toast.danger("删除失败");
+    }
+  }
+
+  const sheetActions: SheetAction[] = [
+    { id: "preview", label: "查看详情", icon: "preview" },
+    { id: "copy", label: "复制链接", icon: "copy" },
+    { id: "tag", label: "编辑标签", icon: "tag" },
+    { id: "download", label: "下载文件", icon: "download" },
+    { id: "delete", label: "删除文件", icon: "delete", danger: true },
+  ];
 
   const toggle = (name: string) => () => {
     setSelected((prev) => {
@@ -115,8 +179,8 @@ export default function DashboardPage() {
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl px-4 py-8">
         <PageHeader
-          title="文件管理"
-          description={browser.indexed ? `共 ${browser.total} 个文件` : "索引正在构建，搜索结果可能不准确"}
+          title={t("files.title")}
+          description={browser.indexed ? t("files.total", { n: browser.total }) : "索引正在构建，搜索结果可能不准确"}
           actions={
             <button
               type="button"
@@ -144,6 +208,7 @@ export default function DashboardPage() {
             sort={browser.sort}
             onSort={browser.setSort}
             channels={channels}
+            onOpenDirs={() => setDirsOpen(true)}
           />
         </div>
 
@@ -184,28 +249,84 @@ export default function DashboardPage() {
             }
           />
         ) : view === "grid" ? (
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {browser.files.map((f) => (
-              <FileCard
-                key={f.name}
-                item={f}
-                selected={selected === "all" || selected.has(f.name)}
-                onToggle={toggle(f.name)}
-                onOpen={() => setDetail(f)}
-              />
-            ))}
+          <section className="relative">
+            <DragSelectArea
+              className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+              onSelect={(ids, additive) =>
+                setSelected((prev) => {
+                  const base = additive && prev !== "all" ? new Set(prev) : new Set<string>();
+                  ids.forEach((id) => base.add(id));
+                  return base;
+                })
+              }
+            >
+              {browser.files.map((f) => (
+                <FileCard
+                  key={f.name}
+                  item={f}
+                  selected={selected === "all" || selected.has(f.name)}
+                  onToggle={toggle(f.name)}
+                  onOpen={() => setDetail(f)}
+                  onLongPress={() => setSheetItem(f)}
+                />
+              ))}
+            </DragSelectArea>
           </section>
         ) : (
           <FileTable files={browser.files} selected={selected} onSelectionChange={setSelected} onOpen={setDetail} />
         )}
 
+        {browser.hasMore && (
+          <div className="mt-6 flex flex-col items-center gap-2">
+            <Button variant="secondary" isPending={browser.loadingMore} onPress={() => void browser.loadMore()}>
+              {t("files.loadMore")}
+            </Button>
+            <p className="text-xs text-muted">
+              已显示 {browser.loaded} / 共 {browser.total} 个文件
+            </p>
+          </div>
+        )}
+
         <BatchBar
           selected={selected}
           onClear={() => setSelected(new Set())}
-          onDelete={() => void batchDelete()}
+          onDelete={() => setPending({ kind: "delete" })}
           onMove={<BatchMoveDialog ids={selectedIds} onDone={() => { setSelected(new Set()); void browser.refresh(); }} />}
           onCopyLinks={() => void copyLinks(selectedIds)}
-          onSetListType={(type) => void batchSetListType(type)}
+          onSetListType={(type) => setPending({ kind: "list", type })}
+          onTag={() => setTagOpen(true)}
+          onAI={() => setAiOpen(true)}
+          onZip={() => void zipSelected()}
+          zipping={zipping}
+        />
+
+        <BatchTagDialog
+          isOpen={tagOpen}
+          onOpenChange={setTagOpen}
+          ids={selectedIds}
+          onDone={() => {
+            setSelected(new Set());
+            void browser.refresh();
+          }}
+        />
+        <AITagPanel
+          isOpen={aiOpen}
+          onOpenChange={setAiOpen}
+          files={browser.files.filter((f) => selectedIds.includes(f.name))}
+          onApplied={() => void browser.refresh()}
+        />
+
+        <ConfirmDialog
+          isOpen={pending !== null}
+          onOpenChange={(open) => !open && setPending(null)}
+          title={pending?.kind === "list" ? `确定${pending.type === "block" ? "屏蔽" : "加入白名单"}这些文件？` : `删除 ${selectedIds.length} 个文件？`}
+          description={
+            pending?.kind === "list"
+              ? `${selectedIds.length} 个文件将更新访问状态，可在文件详情中单独调整。`
+              : "删除后文件会从存储与索引中移除，链接立即失效，操作不可撤销。"
+          }
+          confirmLabel={pending?.kind === "list" ? "确认操作" : "删除文件"}
+          onConfirm={() => (pending?.kind === "list" ? void batchSetListType(pending.type) : void batchDelete())}
         />
 
         <FileDetailDrawer
@@ -213,6 +334,30 @@ export default function DashboardPage() {
           urlPrefix={urlPrefix}
           onClose={() => setDetail(null)}
           onChanged={() => void browser.refresh()}
+        />
+
+        <MobileActionSheet
+          isOpen={sheetItem !== null}
+          onOpenChange={(open) => !open && setSheetItem(null)}
+          title={sheetItem?.metadata.FileName ?? sheetItem?.name ?? ""}
+          actions={sheetActions}
+          onAction={handleSheetAction}
+        />
+
+        <MobileDirectoryDrawer
+          isOpen={dirsOpen}
+          onOpenChange={setDirsOpen}
+          current={browser.dir}
+          onSelect={browser.setDir}
+        />
+
+        <ConfirmDialog
+          isOpen={singleDelete !== null}
+          onOpenChange={(open) => !open && setSingleDelete(null)}
+          title="删除这个文件？"
+          description={`将删除 ${singleDelete?.metadata.FileName ?? singleDelete?.name ?? ""}，链接会立即失效。`}
+          confirmLabel="删除文件"
+          onConfirm={() => void deleteSingle()}
         />
       </main>
     </>

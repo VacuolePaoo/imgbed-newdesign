@@ -2,7 +2,9 @@
 
 import { Button, Dropdown, toast } from "@heroui/react";
 import { Copy, Folder, MoreHorizontal, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { api } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface Props {
   name: string;
@@ -16,6 +18,7 @@ interface Props {
 /** 文件夹卡片：进入 + 复制全部链接 / 删除（递归） */
 export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPrefix }: Props) {
   const label = name.split("/").filter(Boolean).pop() || name;
+  const [confirming, setConfirming] = useState(false);
 
   async function copyLinks() {
     try {
@@ -35,7 +38,7 @@ export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPre
   }
 
   async function remove() {
-    if (!window.confirm(`确定删除文件夹 ${label} 及其中所有文件？此操作不可撤销。`)) return;
+    setConfirming(false);
     try {
       await api.deleteOne(name, true);
       toast.success("文件夹已删除");
@@ -68,7 +71,7 @@ export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPre
           <Dropdown.Popover placement="bottom end">
             <Dropdown.Menu
               onAction={(k) => {
-                if (k === "delete") void remove();
+                if (k === "delete") setConfirming(true);
               }}
             >
               <Dropdown.Item id="delete" textValue="删除文件夹" variant="danger">
@@ -79,6 +82,15 @@ export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPre
           </Dropdown.Popover>
         </Dropdown>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirming}
+        onOpenChange={setConfirming}
+        title={`删除文件夹 ${label}？`}
+        description="文件夹内的所有文件都会被递归删除，链接立即失效，操作不可撤销。"
+        confirmLabel="删除文件夹"
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }

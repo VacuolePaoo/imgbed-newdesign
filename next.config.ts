@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/:path*", destination: "http://127.0.0.1:8080/api/:path*" },
       { source: "/upload/:path*", destination: "http://127.0.0.1:8080/upload/:path*" },
+      // 文件直链与缩略图也走本地后端，否则 dev 下 /file/* 404，预览与打包下载无法联调
+      { source: "/file/:path*", destination: "http://127.0.0.1:8080/file/:path*" },
     ];
   },
 };

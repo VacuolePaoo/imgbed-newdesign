@@ -2,8 +2,10 @@
 
 import { Checkbox, Chip, Tooltip } from "@heroui/react";
 import { Link as LinkIcon } from "lucide-react";
+import { useRef } from "react";
 import type { FileItem } from "@/types/api";
-import { formatBytes, formatDate, previewUrl } from "@/lib/api";
+import { formatBytes, formatDate, previewKind, previewUrl } from "@/lib/api";
+import { useLongPress } from "@/hooks/use-long-press";
 import { FileThumb } from "./file-thumb";
 
 interface Props {
@@ -11,22 +13,57 @@ interface Props {
   selected: boolean;
   onToggle: () => void;
   onOpen: () => void;
+  /** 移动端长按，用于弹出操作表 */
+  onLongPress?: () => void;
 }
 
-/** 文件卡片：网格视图使用 */
-export function FileCard({ item, selected, onToggle, onOpen }: Props) {
+/** 文件卡片：网格视图使用；视频悬停播放，移动端长按弹操作表 */
+export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Props) {
   const m = item.metadata;
   const name = m.FileName ?? item.name;
   const isBlocked = m.ListType === "Block";
+  const isVideo = previewKind(m) === "video";
+  const suppressClick = useRef(false);
+  const press = useLongPress(() => {
+    suppressClick.current = true;
+    onLongPress?.();
+    setTimeout(() => (suppressClick.current = false), 600);
+  });
 
   return (
     <div
+      data-file-id={item.name}
+      {...press}
       className={`group relative flex flex-col overflow-hidden rounded-xl border bg-surface transition-colors ${
         selected ? "border-accent" : "border-border hover:border-border-secondary"
       }`}
     >
-      <button type="button" className="relative aspect-[4/3] w-full overflow-hidden" onClick={onOpen} aria-label={`预览 ${name}`}>
-        <FileThumb id={item.name} meta={m} className="size-full object-cover" />
+      <button
+        type="button"
+        className="relative aspect-[4/3] w-full overflow-hidden"
+        onClick={() => {
+          if (suppressClick.current) return;
+          onOpen();
+        }}
+        aria-label={`预览 ${name}`}
+      >
+        {isVideo ? (
+          <video
+            src={previewUrl(item.name)}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            className="size-full object-cover"
+            onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
+            onMouseLeave={(e) => {
+              e.currentTarget.pause();
+              e.currentTarget.currentTime = 0;
+            }}
+          />
+        ) : (
+          <FileThumb id={item.name} meta={m} className="size-full object-cover" />
+        )}
         {isBlocked && (
           <span className="absolute left-2 top-2">
             <Chip size="sm" color="danger" variant="soft">已屏蔽</Chip>

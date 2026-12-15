@@ -2,7 +2,9 @@
 
 import { Button, Chip, Switch } from "@heroui/react";
 import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import type { ChannelType } from "@/types/api";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ChannelEditorButton } from "./channel-editor";
 import { LabeledSwitch, SettingsSection } from "./shared";
 import type { UploadChannel, UploadSectionData } from "./types";
@@ -28,6 +30,8 @@ export function ChannelSection({
   data: UploadSectionData;
   onChange: (v: UploadSectionData) => void;
 }) {
+  const [pendingDelete, setPendingDelete] = useState<UploadChannel | null>(null);
+
   function updateChannel(next: UploadChannel) {
     onChange({ ...data, channels: data.channels.map((c) => (c.name === next.name ? next : c)) });
   }
@@ -37,8 +41,8 @@ export function ChannelSection({
   }
 
   function removeChannel(c: UploadChannel) {
-    if (!window.confirm(`确定删除渠道「${c.name}」？`)) return;
     onChange({ ...data, channels: data.channels.filter((x) => x.name !== c.name) });
+    setPendingDelete(null);
   }
 
   return (
@@ -75,7 +79,14 @@ export function ChannelSection({
             </Switch.Content>
           </Switch>
           <ChannelEditorButton type={type} channel={c} onCreate={addChannel} onUpdate={updateChannel} />
-          <Button isIconOnly size="sm" variant="ghost" aria-label={`删除 ${c.name}`} isDisabled={c.fixed} onPress={() => removeChannel(c)}>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label={`删除 ${c.name}`}
+            isDisabled={c.fixed}
+            onPress={() => setPendingDelete(c)}
+          >
             <Trash2 className="size-4" />
           </Button>
         </div>
@@ -88,6 +99,17 @@ export function ChannelSection({
           onChange={(v) => onChange({ ...data, loadBalance: { enabled: v } })}
         />
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title={`删除渠道「${pendingDelete?.name || ""}」？`}
+        description="删除后该渠道的配置会从当前草稿移除，保存后不可恢复；已上传的文件不受影响。"
+        confirmLabel="删除渠道"
+        onConfirm={() => {
+          if (pendingDelete) removeChannel(pendingDelete);
+        }}
+      />
     </SettingsSection>
   );
 }

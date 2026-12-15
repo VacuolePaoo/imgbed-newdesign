@@ -5,14 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { Button, Chip, Dropdown, Tooltip } from "@heroui/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import { CloudUpload, Files, LogOut, Moon, Settings, Sun, SunMoon } from "lucide-react";
+import { CloudUpload, Files, Languages, LogOut, Moon, Settings, Sun, SunMoon, Users } from "lucide-react";
 import { useSession } from "@/hooks/use-session";
 import { useSite } from "@/hooks/use-site";
+import { useI18n } from "@/lib/i18n";
 
 const NAV = [
-  { href: "/", label: "上传", icon: CloudUpload, match: (p: string) => p === "/" },
-  { href: "/dashboard", label: "文件", icon: Files, match: (p: string) => p.startsWith("/dashboard") },
-  { href: "/settings", label: "设置", icon: Settings, match: (p: string) => p.startsWith("/settings") },
+  { href: "/", labelKey: "nav.upload", icon: CloudUpload, match: (p: string) => p === "/", adminOnly: false },
+  { href: "/dashboard", labelKey: "nav.files", icon: Files, match: (p: string) => p.startsWith("/dashboard"), adminOnly: true },
+  { href: "/customerConfig", labelKey: "nav.visitors", icon: Users, match: (p: string) => p.startsWith("/customerConfig"), adminOnly: true },
+  { href: "/settings", labelKey: "nav.settings", icon: Settings, match: (p: string) => p.startsWith("/settings"), adminOnly: true },
 ];
 
 export function ThemeToggle() {
@@ -46,6 +48,7 @@ export function SiteHeader() {
   const router = useRouter();
   const { isAdmin, logout } = useSession();
   const { title, config } = useSite();
+  const { t, locale, setLocale } = useI18n();
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md">
@@ -63,7 +66,7 @@ export function SiteHeader() {
         </Link>
 
         <nav className="ml-4 flex items-center gap-1">
-          {NAV.map((item) => {
+          {NAV.filter((item) => !item.adminOnly || isAdmin).map((item) => {
             const active = item.match(pathname);
             const Icon = item.icon;
             return (
@@ -75,18 +78,32 @@ export function SiteHeader() {
                 }`}
               >
                 <Icon className="size-4" />
-                <span className="hidden sm:inline">{item.label}</span>
+                <span className="hidden sm:inline">{t(item.labelKey)}</span>
               </Link>
             );
           })}
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
-          {isAdmin && <Chip variant="secondary" size="sm" color="accent">管理员</Chip>}
+          {isAdmin && <Chip variant="secondary" size="sm" color="accent">{t("nav.admin")}</Chip>}
+          <Tooltip>
+            <Tooltip.Trigger>
+              <Button
+                isIconOnly
+                variant="ghost"
+                aria-label={t("nav.language")}
+                className="text-muted hover:text-foreground"
+                onPress={() => setLocale(locale === "zh-CN" ? "en-US" : "zh-CN")}
+              >
+                <Languages className="size-4" />
+              </Button>
+            </Tooltip.Trigger>
+            <Tooltip.Content>{locale === "zh-CN" ? "English" : "中文"}</Tooltip.Content>
+          </Tooltip>
           <ThemeToggle />
           {isAdmin && (
             <Dropdown>
-              <Button isIconOnly variant="ghost" aria-label="账户菜单">
+              <Button isIconOnly variant="ghost" aria-label={t("nav.logout")}>
                 <LogOut className="size-4" />
               </Button>
               <Dropdown.Popover>
@@ -95,9 +112,9 @@ export function SiteHeader() {
                     void logout().then(() => router.push("/"));
                   }}
                 >
-                  <Dropdown.Item id="logout" textValue="退出登录" className="text-danger">
+                  <Dropdown.Item id="logout" textValue={t("nav.logout")} className="text-danger">
                     <LogOut className="size-4" />
-                    退出登录
+                    {t("nav.logout")}
                   </Dropdown.Item>
                 </Dropdown.Menu>
               </Dropdown.Popover>

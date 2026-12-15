@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Chip, Dropdown, Tooltip } from "@heroui/react";
-import { Ban, FolderInput, Link2, ShieldCheck, Trash2 } from "lucide-react";
+import { Ban, Download, FolderInput, Link2, ShieldCheck, Sparkles, Tag, Trash2 } from "lucide-react";
 import type { Selection } from "@heroui/react";
 
 interface Props {
@@ -11,21 +11,40 @@ interface Props {
   onMove: React.ReactNode;
   onCopyLinks: () => void;
   onSetListType: (type: "block" | "white") => void;
+  onTag?: () => void;
+  onAI?: () => void;
+  onZip?: () => void;
+  zipping?: boolean;
 }
 
 /** 批量操作栏：有选中项时悬浮显示 */
-export function BatchBar({ selected, onClear, onDelete, onMove, onCopyLinks, onSetListType }: Props) {
+export function BatchBar({ selected, onClear, onDelete, onMove, onCopyLinks, onSetListType, onTag, onAI, onZip, zipping }: Props) {
   const count = selected === "all" ? -1 : selected.size;
   if (count === 0) return null;
 
   return (
-    <div className="sticky bottom-4 z-20 mx-auto flex w-fit items-center gap-2 rounded-full border border-border bg-overlay px-3 py-2 shadow-overlay">
+    <div className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-border bg-overlay px-3 py-2 shadow-overlay">
       <Chip size="sm" variant="soft" color="accent">
         {count === -1 ? "已全选" : `已选 ${count} 项`}
       </Chip>
       <Button size="sm" variant="ghost" onPress={onCopyLinks}>
         <Link2 className="size-4" /> 复制链接
       </Button>
+      {onZip && (
+        <Button size="sm" variant="ghost" isPending={zipping} onPress={onZip}>
+          <Download className="size-4" /> 打包下载
+        </Button>
+      )}
+      {onTag && (
+        <Button size="sm" variant="ghost" onPress={onTag}>
+          <Tag className="size-4" /> 标签
+        </Button>
+      )}
+      {onAI && (
+        <Button size="sm" variant="ghost" onPress={onAI}>
+          <Sparkles className="size-4" /> AI 打标
+        </Button>
+      )}
       {onMove}
       <Button size="sm" variant="ghost" onPress={() => onSetListType("block")}>
         <Ban className="size-4" /> 屏蔽
