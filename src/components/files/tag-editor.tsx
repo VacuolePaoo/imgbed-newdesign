@@ -59,7 +59,7 @@ export function TagEditor({ fileId, tags, onChanged }: Props) {
             <button
               type="button"
               aria-label={`移除标签 ${t}`}
-              className="ml-1 opacity-70 hover:opacity-100"
+              className="ml-1 rounded opacity-70 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent"
               onClick={() => void mutate("remove", t)}
               disabled={busy}
             >
@@ -95,15 +95,9 @@ export function TagEditor({ fileId, tags, onChanged }: Props) {
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {suggestions.slice(0, 8).map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="rounded-full bg-surface-secondary px-2 py-0.5 text-xs text-muted hover:text-foreground"
-              onClick={() => void mutate("add", s)}
-              disabled={busy}
-            >
+            <Button key={s} size="sm" variant="ghost" isDisabled={busy} onPress={() => void mutate("add", s)}>
               + {s}
-            </button>
+            </Button>
           ))}
         </div>
       )}

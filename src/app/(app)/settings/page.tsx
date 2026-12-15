@@ -92,10 +92,10 @@ export default function SettingsPage() {
           orientation={vertical ? "vertical" : "horizontal"}
           selectedKey={tab}
           onSelectionChange={onSelect}
-          className="w-full"
+          className={vertical ? "tabs--align-start w-full" : "w-full"}
         >
-          <Tabs.ListContainer className={vertical ? "w-56 shrink-0 self-start" : "w-full max-w-full"}>
-            <Tabs.List aria-label="设置分组">
+          <Tabs.ListContainer className={vertical ? "sticky top-20 w-52 shrink-0 self-start" : "w-full max-w-full"}>
+            <Tabs.List aria-label="设置分组" className={vertical ? "h-[calc(100vh-8rem)] w-full" : undefined}>
               {TABS.map((item) => {
                 const Icon = item.icon;
                 return (

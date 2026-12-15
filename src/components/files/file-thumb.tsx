@@ -49,7 +49,7 @@ export function FileThumb({ id, meta, className }: Props) {
   return (
     <span className={`flex flex-col items-center justify-center gap-1 bg-surface-secondary text-muted ${className ?? ""}`}>
       {icon}
-      {ext && <span className="font-mono text-[10px] uppercase leading-none">{ext.slice(0, 4)}</span>}
+      {ext && <span className="font-mono text-xs uppercase leading-none">{ext.slice(0, 4)}</span>}
     </span>
   );
 }

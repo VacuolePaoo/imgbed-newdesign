@@ -49,7 +49,7 @@ export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Prop
     >
       <button
         type="button"
-        className="relative aspect-[4/3] w-full overflow-hidden"
+        className="relative aspect-[4/3] w-full overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         onClick={() => {
           if (suppressClick.current) return;
           onOpen();

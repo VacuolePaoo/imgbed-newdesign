@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Chip, ListBox, Modal, Select, Switch } from "@heroui/react";
+import { Button, Chip, Link, ListBox, Modal, Select, Switch } from "@heroui/react";
 import { ChevronLeft, ChevronRight, Download, ExternalLink, Maximize2, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDate, previewKind } from "@/lib/api";
@@ -127,9 +127,9 @@ export function Lightbox({ items, index, onIndexChange, onClose }: Props) {
             ) : (
               <div className="flex flex-col items-center gap-3 p-10 text-center text-muted">
                 <p>该文件类型不支持在线预览</p>
-                <a href={src} target="_blank" rel="noreferrer" className="text-sm text-accent underline">
+                <Link href={src} target="_blank" rel="noreferrer" className="text-sm">
                   在新窗口打开
-                </a>
+                </Link>
               </div>
             )}
 

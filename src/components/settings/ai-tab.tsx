@@ -105,6 +105,7 @@ export function AISettingsTab() {
       </SettingsSection>
 
       <SettingsSection
+        stacked
         title="Provider"
         description="OpenAI 兼容接口，最多 8 个"
         actions={
@@ -153,6 +154,7 @@ export function AISettingsTab() {
       </SettingsSection>
 
       <SettingsSection
+        stacked
         title="模型"
         description="最多 16 个；图片打标需要勾选「支持图片输入」"
         actions={
@@ -205,7 +207,7 @@ export function AISettingsTab() {
         ))}
       </SettingsSection>
 
-      <SettingsSection title="图片打标" description="上传后自动或手动生成标签，结果写入文件标签">
+      <SettingsSection stacked title="图片打标" description="上传后自动或手动生成标签，结果写入文件标签">
         <LabeledSwitch label="启用图片打标" isSelected={tags.enabled} onChange={(v) => setCfg({ ...cfg, capabilities: { "image.tags": { ...tags, enabled: v } } })} />
         <LabeledSwitch
           label="上传后自动打标"
@@ -295,7 +297,7 @@ export function AISettingsTab() {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="执行参数" description="超时与并发，受平台限制约束">
+      <SettingsSection stacked title="执行参数" description="超时与并发，受平台限制约束">
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [

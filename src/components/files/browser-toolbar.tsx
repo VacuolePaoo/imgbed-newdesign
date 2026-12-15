@@ -44,13 +44,14 @@ export function BrowserToolbar(props: Props) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <nav aria-label="当前目录" className="flex min-w-0 flex-wrap items-center gap-1 text-[15px]">
-          <button
-            type="button"
-            onClick={() => onDir("")}
-            className={`rounded px-1 py-0.5 font-semibold tracking-tight ${parts.length ? "text-muted hover:text-foreground" : "text-foreground"}`}
+          <Button
+            size="sm"
+            variant="ghost"
+            className={`h-auto min-w-0 px-1.5 py-0.5 font-semibold ${parts.length ? "text-muted" : "text-foreground"}`}
+            onPress={() => onDir("")}
           >
             全部文件
-          </button>
+          </Button>
           {parts.map((p, i) => {
             const path = parts.slice(0, i + 1).join("/");
             const last = i === parts.length - 1;
@@ -60,9 +61,9 @@ export function BrowserToolbar(props: Props) {
                 {last ? (
                   <span className="rounded px-1 py-0.5 font-semibold tracking-tight">{p}</span>
                 ) : (
-                  <button type="button" onClick={() => onDir(path)} className="rounded px-1 py-0.5 text-muted hover:text-foreground">
+                  <Button size="sm" variant="ghost" className="h-auto min-w-0 px-1.5 py-0.5 font-normal text-muted" onPress={() => onDir(path)}>
                     {p}
-                  </button>
+                  </Button>
                 )}
               </span>
             );

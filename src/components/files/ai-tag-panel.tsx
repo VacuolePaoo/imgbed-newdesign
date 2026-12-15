@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Chip, Modal, ProgressBar, Spinner, toast } from "@heroui/react";
+import { Button, Chip, Link, Modal, ProgressBar, Spinner, toast } from "@heroui/react";
 import { Sparkles, Tags } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
@@ -140,9 +140,9 @@ export function AITagPanel({ isOpen, onOpenChange, files, onApplied }: Props) {
               <div className="flex flex-col items-center gap-3 py-10 text-center">
                 <Tags className="size-8 text-muted" />
                 <p className="text-sm text-muted">AI 打标未启用，请到「设置 → AI 设置」中配置 Provider、模型并开启</p>
-                <a href="/settings#ai" className="text-sm text-accent underline">
+                <Link href="/settings#ai" className="text-sm">
                   前往 AI 设置
-                </a>
+                </Link>
               </div>
             ) : (
               <>

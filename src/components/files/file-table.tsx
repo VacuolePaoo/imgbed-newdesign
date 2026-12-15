@@ -68,10 +68,15 @@ export function FileTable({ files, selected, onSelectionChange, onOpen }: Props)
                     </Checkbox>
                   </Table.Cell>
                   <Table.Cell>
-                    <button type="button" className="flex w-full min-w-0 items-center gap-2.5 text-left" onClick={() => onOpen(item)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-auto w-full min-w-0 justify-start gap-2.5 px-1 py-1 font-normal"
+                      onPress={() => onOpen(item)}
+                    >
                       <FileThumb id={item.name} meta={m} className="size-9 shrink-0 rounded-lg" />
                       <span className="truncate font-medium">{m.FileName ?? item.name}</span>
-                    </button>
+                    </Button>
                   </Table.Cell>
                   <Table.Cell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted">{size}</Table.Cell>
                   <Table.Cell className="truncate text-muted">{m.ChannelName ?? m.Channel ?? "-"}</Table.Cell>

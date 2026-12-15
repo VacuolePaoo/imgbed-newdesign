@@ -161,14 +161,15 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
                 </Tabs.ListContainer>
                 {LINK_FORMATS.map((f) => (
                   <Tabs.Panel key={f.id} id={f.id}>
-                    <button
-                      type="button"
-                      className="w-full truncate rounded-lg bg-surface-secondary px-3 py-2 text-left font-mono text-xs hover:bg-surface"
-                      title="点击复制"
-                      onClick={() => void copy(buildLink(item.name, m.FileName ?? item.name, f.id, { urlPrefix }))}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-auto w-full justify-start overflow-hidden py-2 font-normal"
+                      aria-label="点击复制链接"
+                      onPress={() => void copy(buildLink(item.name, m.FileName ?? item.name, f.id, { urlPrefix }))}
                     >
-                      {buildLink(item.name, m.FileName ?? item.name, f.id, { urlPrefix })}
-                    </button>
+                      <span className="truncate font-mono text-xs">{buildLink(item.name, m.FileName ?? item.name, f.id, { urlPrefix })}</span>
+                    </Button>
                   </Tabs.Panel>
                 ))}
               </Tabs>

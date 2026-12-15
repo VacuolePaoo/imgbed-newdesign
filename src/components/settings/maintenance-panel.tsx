@@ -142,8 +142,8 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
   };
 
   return (
-    <SettingsSection title="系统维护" description="索引、备份、去重与过期清理">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <SettingsSection stacked title="系统维护" description="索引、备份、去重与过期清理">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CARDS.map((card) => {
           const Icon = card.icon;
           const disabled = busy || (card.key === "dedup" && !dedupSupported);
@@ -234,7 +234,7 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
         </div>
       )}
 
-      {message && !run && <p className="text-xs text-muted">{message}</p>}
+      {message && !run && <p className="text-muted text-xs">{message}</p>}
 
       {dedup && <DedupReport report={dedup} onDeleted={onRefresh} />}
     </SettingsSection>

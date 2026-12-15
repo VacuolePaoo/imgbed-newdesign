@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@heroui/react";
+import { Button, Link } from "@heroui/react";
 import { Ban, Home, ArrowLeft, RefreshCw, Upload } from "lucide-react";
 
 export default function BlockImagePage() {
@@ -29,15 +29,15 @@ export default function BlockImagePage() {
         </Button>
       </div>
       <div className="mt-2 flex flex-wrap justify-center gap-2 text-sm">
-        <a href="/" className="text-muted hover:text-foreground">
-          <Upload className="mr-1 inline size-3.5" />
+        <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted">
+          <Upload className="size-3.5" />
           图片上传
-        </a>
+        </Link>
         <span className="text-separator">|</span>
-        <button type="button" className="text-muted hover:text-foreground" onClick={() => window.location.reload()}>
-          <RefreshCw className="mr-1 inline size-3.5" />
+        <Button size="sm" variant="ghost" className="text-muted" onPress={() => window.location.reload()}>
+          <RefreshCw className="size-3.5" />
           刷新页面
-        </button>
+        </Button>
       </div>
     </main>
   );

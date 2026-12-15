@@ -101,7 +101,7 @@ export function PublicCard({ item, onOpen }: Props) {
     ) : (
       <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-surface-secondary text-muted">
         {kind === "audio" ? <Music2 className="size-7" strokeWidth={1.5} /> : <FileText className="size-7" strokeWidth={1.5} />}
-        <span className="font-mono text-[11px] tracking-wide text-muted">{kind === "audio" ? "AUDIO" : ext}</span>
+        <span className="font-mono text-xs tracking-wide text-muted">{kind === "audio" ? "AUDIO" : ext}</span>
       </div>
     );
 
@@ -110,7 +110,7 @@ export function PublicCard({ item, onOpen }: Props) {
       <button
         type="button"
         onClick={onOpen}
-        className="relative block w-full cursor-zoom-in text-left"
+        className="relative block w-full cursor-zoom-in text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         aria-label={`预览 ${name}`}
       >
         {preview}
@@ -120,7 +120,7 @@ export function PublicCard({ item, onOpen }: Props) {
           <p className="truncate text-sm" title={name}>
             {name}
           </p>
-          <p className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-muted">
+          <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted">
             {formatSizeMB(item.metadata.FileSizeBytes ?? item.metadata.FileSize)}
             {item.metadata.TimeStamp ? ` · ${new Date(Number(item.metadata.TimeStamp)).toLocaleDateString()}` : ""}
           </p>

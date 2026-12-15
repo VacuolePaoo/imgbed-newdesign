@@ -1,8 +1,10 @@
 "use client";
 
 import { Button, Spinner, toast } from "@heroui/react";
+import { buttonVariants } from "@heroui/styles";
 import type { Selection } from "@heroui/react";
 import { FolderX, RefreshCw, Upload } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState, PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
@@ -213,7 +215,7 @@ export default function DashboardPage() {
         {browser.directories.length > 0 && !browser.search && (
           <section className="mb-6">
             <h2 className="mb-2 text-sm font-medium text-muted">文件夹</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
               {browser.directories.map((d) => (
                 <FolderCard
                   key={d}
@@ -240,9 +242,9 @@ export default function DashboardPage() {
             description={browser.search ? "换个关键词试试，或用 #标签 搜索" : "上传第一个文件开始使用"}
             action={
               !browser.search && (
-                <a href="/" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
+                <Link href="/" className={buttonVariants({ variant: "primary" })}>
                   <Upload className="size-4" /> 去上传
-                </a>
+                </Link>
               )
             }
           />

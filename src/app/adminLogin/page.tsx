@@ -1,6 +1,6 @@
 "use client";
 
-import { Spinner } from "@heroui/react";
+import { Link, Spinner } from "@heroui/react";
 import { useEffect } from "react";
 
 /** 旧版 /adminLogin 入口兼容：登录页已合并到 /login */
@@ -14,7 +14,7 @@ export default function AdminLoginCompatPage() {
     <main className="flex min-h-screen flex-col items-center justify-center gap-3">
       <Spinner size="lg" />
       <p className="text-sm text-muted">
-        正在跳转到登录页…如果没有自动跳转，请<a className="text-accent underline" href="/login">点此进入</a>
+        正在跳转到登录页…如果没有自动跳转，请<Link href="/login" className="font-medium">点此进入</Link>
       </p>
     </main>
   );

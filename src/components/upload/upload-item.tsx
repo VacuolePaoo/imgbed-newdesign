@@ -61,7 +61,7 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
     <li className="flex items-center gap-3 px-4 py-2.5">
       <button
         type="button"
-        className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-secondary"
+        className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-secondary outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default"
         onClick={item.status === "done" && isImage ? preview.open : undefined}
         aria-label={item.status === "done" && isImage ? "预览" : undefined}
         disabled={!(item.status === "done" && isImage)}
@@ -70,7 +70,7 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={previewUrl(item.fileId)} alt="" className="size-full object-cover" loading="lazy" />
         ) : (
-          <span className="font-mono text-[10px] font-semibold uppercase tabular-nums text-muted">{item.name.split(".").pop()?.slice(0, 4)}</span>
+          <span className="font-mono text-xs font-semibold uppercase tabular-nums text-muted">{item.name.split(".").pop()?.slice(0, 4)}</span>
         )}
       </button>
 

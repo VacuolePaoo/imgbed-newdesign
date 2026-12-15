@@ -259,7 +259,7 @@ export function SecuritySettingsTab() {
           isSelected={access.sessionSecure}
           onChange={(v) => setConfig({ ...config, access: { ...access, sessionSecure: v } })}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 lg:col-span-2">
           <NumberField
             value={access.userSessionMaxAge}
             onChange={(v) => setConfig({ ...config, access: { ...access, userSessionMaxAge: Number(v) || 1 } })}

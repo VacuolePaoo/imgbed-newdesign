@@ -8,11 +8,14 @@ export function SettingsSection({
   description,
   actions,
   children,
+  stacked = false,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
+  /** 单列布局：适合列表、卡片网格、长文本等复杂内容 */
+  stacked?: boolean;
 }) {
   return (
     <Card>
@@ -23,7 +26,7 @@ export function SettingsSection({
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </Card.Header>
-      <Card.Content className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2">{children}</Card.Content>
+      <Card.Content className={stacked ? "flex flex-col gap-4" : "grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2"}>{children}</Card.Content>
     </Card>
   );
 }

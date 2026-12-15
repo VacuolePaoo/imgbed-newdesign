@@ -54,7 +54,7 @@ export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPre
         selected ? "border-accent" : "border-border hover:border-border-secondary"
       }`}
     >
-      <button type="button" onClick={onOpen} className="flex flex-col items-center gap-2" aria-label={`打开文件夹 ${label}`}>
+      <button type="button" onClick={onOpen} className="flex flex-col items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface" aria-label={`打开文件夹 ${label}`}>
         <Folder className="size-10 text-accent" />
         <span className="w-full max-w-full truncate text-center text-sm font-medium" title={label}>
           {label}
