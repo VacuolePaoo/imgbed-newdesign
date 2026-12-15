@@ -1,0 +1,195 @@
+"use client";
+
+import { Description, Input, Label, ListBox, Select, Spinner, TextField, toast } from "@heroui/react";
+import { useEffect, useState } from "react";
+import { api, ApiError } from "@/lib/api";
+import type { Channels } from "@/types/api";
+import { LabeledSwitch, SaveBar, SettingsSection } from "./shared";
+import type { OthersSettings } from "./types";
+
+/** 其他设置：遥测 / Cloudflare API / 随机图 / 公开浏览 / WebDAV */
+export function OthersSettingsTab() {
+  const [config, setConfig] = useState<OthersSettings | null>(null);
+  const [channels, setChannels] = useState<Channels | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [cfg, chs] = await Promise.all([
+          api.getSettings<OthersSettings>("others"),
+          api.channels().catch(() => null),
+        ]);
+        setConfig(cfg);
+        setChannels(chs);
+      } catch (e) {
+        toast.danger(e instanceof ApiError ? e.message : "加载设置失败");
+      }
+    })();
+  }, []);
+
+  async function save() {
+    if (!config) return;
+    setSaving(true);
+    try {
+      await api.saveSettings("others", config);
+      toast.success("设置已保存");
+    } catch (e) {
+      toast.danger(e instanceof ApiError ? e.message : "保存失败");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!config) {
+    return (
+      <div className="flex justify-center py-20">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  const { telemetry, randomImageAPI, cloudflareApiToken, webDAV, publicBrowse } = config;
+
+  // WebDAV 上传渠道选择：按类型分组
+  const channelTypes = channels ? (Object.keys(channels) as (keyof Channels)[]) : [];
+  const selectedType = webDAV.uploadChannel as keyof Channels | "";
+  const nameList = (selectedType && (channels?.[selectedType] as { name: string }[])) || [];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <SettingsSection title="遥测" description="匿名上报使用统计，帮助改进项目">
+        <LabeledSwitch
+          label="启用遥测"
+          isSelected={telemetry.enabled}
+          onChange={(v) => setConfig({ ...config, telemetry: { ...telemetry, enabled: v } })}
+        />
+      </SettingsSection>
+
+      <SettingsSection title="Cloudflare API" description="用于缓存清理等高级功能">
+        <TextField
+          value={cloudflareApiToken.CF_ZONE_ID}
+          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_ZONE_ID: v } })}
+        >
+          <Label>Zone ID</Label>
+          <Input />
+        </TextField>
+        <TextField
+          value={cloudflareApiToken.CF_EMAIL}
+          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_EMAIL: v } })}
+        >
+          <Label>账户邮箱</Label>
+          <Input placeholder="admin@example.com" />
+        </TextField>
+        <TextField
+          value={cloudflareApiToken.CF_API_KEY}
+          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_API_KEY: v } })}
+          type="password"
+        >
+          <Label>API Key</Label>
+          <Input />
+        </TextField>
+      </SettingsSection>
+
+      <SettingsSection title="随机图 API" description="提供 /random 接口返回随机图片">
+        <LabeledSwitch
+          label="启用随机图 API"
+          isSelected={randomImageAPI.enabled}
+          onChange={(v) => setConfig({ ...config, randomImageAPI: { ...randomImageAPI, enabled: v } })}
+        />
+        <TextField
+          value={randomImageAPI.allowedDir}
+          onChange={(v) => setConfig({ ...config, randomImageAPI: { ...randomImageAPI, allowedDir: v } })}
+        >
+          <Label>允许的目录</Label>
+          <Input placeholder="wallpaper,photos" />
+          <Description>逗号分隔的目录列表，留空表示全站</Description>
+        </TextField>
+      </SettingsSection>
+
+      <SettingsSection title="公开浏览" description="无需登录即可浏览指定目录的文件">
+        <LabeledSwitch
+          label="启用公开浏览"
+          isSelected={publicBrowse.enabled}
+          onChange={(v) => setConfig({ ...config, publicBrowse: { ...publicBrowse, enabled: v } })}
+        />
+        <TextField
+          value={publicBrowse.allowedDir}
+          onChange={(v) => setConfig({ ...config, publicBrowse: { ...publicBrowse, allowedDir: v } })}
+        >
+          <Label>允许的目录</Label>
+          <Input placeholder="wallpaper,photos,album" />
+          <Description>逗号分隔的目录列表，留空表示不允许浏览任何目录</Description>
+        </TextField>
+      </SettingsSection>
+
+      <SettingsSection title="WebDAV" description="通过 WebDAV 协议访问图床">
+        <LabeledSwitch
+          label="启用 WebDAV"
+          isSelected={webDAV.enabled}
+          onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, enabled: v } })}
+        />
+        <TextField
+          value={webDAV.username}
+          onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, username: v } })}
+        >
+          <Label>用户名</Label>
+          <Input placeholder="dav-user" />
+        </TextField>
+        <TextField
+          value={webDAV.password}
+          onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, password: v } })}
+          type="password"
+        >
+          <Label>密码</Label>
+          <Input />
+        </TextField>
+        <Select
+          aria-label="上传渠道类型"
+          selectedKey={webDAV.uploadChannel || undefined}
+          onSelectionChange={(k) => {
+            const type = k ? String(k) : "";
+            setConfig({ ...config, webDAV: { ...webDAV, uploadChannel: type, channelName: "" } });
+          }}
+        >
+          <Label>上传渠道类型</Label>
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {channelTypes.map((t) => (
+                <ListBox.Item key={t} id={t}>
+                  {t}
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+        {nameList.length > 1 && (
+          <Select
+            aria-label="上传渠道名称"
+            selectedKey={webDAV.channelName || undefined}
+            onSelectionChange={(k) => setConfig({ ...config, webDAV: { ...webDAV, channelName: k ? String(k) : "" } })}
+          >
+            <Label>上传渠道名称</Label>
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {nameList.map((c) => (
+                  <ListBox.Item key={c.name} id={c.name}>
+                    {c.name}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        )}
+      </SettingsSection>
+
+      <SaveBar onSave={() => void save()} saving={saving} />
+    </div>
+  );
+}
