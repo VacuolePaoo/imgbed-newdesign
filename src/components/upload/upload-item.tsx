@@ -1,9 +1,9 @@
 "use client";
 
-import { Button, Chip, Dropdown, Modal, ProgressBar, Tooltip, useOverlayState, toast } from "@heroui/react";
-import { Check, Copy, ExternalLink, Link2, Loader2, Trash2, X, Eye } from "lucide-react";
+import { Button, Dropdown, Modal, ProgressBar, useOverlayState, toast } from "@heroui/react";
+import { Check, Copy, ExternalLink, Eye, Loader2, X } from "lucide-react";
 import { useState } from "react";
-import { buildLink, channelLinks, LINK_FORMATS, type LinkFormat, type LinkOptions } from "@/lib/links";
+import { buildLink, LINK_FORMATS, type LinkFormat, type LinkOptions } from "@/lib/links";
 import { formatBytes, previewUrl } from "@/lib/api";
 
 export type UploadStatus = "pending" | "uploading" | "done" | "error";
@@ -37,11 +37,12 @@ interface Props {
   onRemove: () => void;
 }
 
-const statusColor = (s: UploadStatus) => (s === "done" ? "success" : s === "error" ? "danger" : "default");
 const statusLabel = (it: UploadEntry) =>
   it.status === "done" ? "完成" : it.status === "error" ? "失败" : it.status === "uploading" ? `${Math.round(it.progress)}%` : "等待";
+const statusClass = (s: UploadStatus) =>
+  s === "done" ? "text-success" : s === "error" ? "text-danger" : "text-muted";
 
-/** 单条上传结果：缩略图、进度、多格式复制、预览 */
+/** 单条上传结果：缩略图、进度、复制链接（主操作带文字）与更多格式、预览 */
 export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
   const [copied, setCopied] = useState(false);
   const preview = useOverlayState();
@@ -50,16 +51,17 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
   async function copyText(text: string) {
     await navigator.clipboard.writeText(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1200);
+    setTimeout(() => setCopied(false), 1500);
+    toast.success("已复制到剪贴板");
   }
 
   const quickCopy = item.fileId ? buildLink(item.fileId, item.name, defaultFormat, linkOpts) : item.url || "";
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+    <li className="flex items-center gap-3 px-4 py-2.5">
       <button
         type="button"
-        className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-secondary"
+        className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-secondary"
         onClick={item.status === "done" && isImage ? preview.open : undefined}
         aria-label={item.status === "done" && isImage ? "预览" : undefined}
         disabled={!(item.status === "done" && isImage)}
@@ -68,7 +70,7 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={previewUrl(item.fileId)} alt="" className="size-full object-cover" loading="lazy" />
         ) : (
-          <span className="text-[10px] font-semibold uppercase text-muted">{item.name.split(".").pop()?.slice(0, 4)}</span>
+          <span className="font-mono text-[10px] font-semibold uppercase tabular-nums text-muted">{item.name.split(".").pop()?.slice(0, 4)}</span>
         )}
       </button>
 
@@ -82,7 +84,7 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
           </p>
         )}
         {item.status === "uploading" ? (
-          <div className="mt-0.5">
+          <div className="mt-1">
             <ProgressBar aria-label="上传进度" value={item.progress} size="sm" className="w-full max-w-xs">
               <ProgressBar.Track>
                 <ProgressBar.Fill />
@@ -95,75 +97,48 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
             {item.error}
           </p>
         ) : item.status === "done" && item.url ? (
-          <p className="truncate font-mono text-xs text-muted" title={item.url}>
+          <p className="truncate font-mono text-[11px] tabular-nums text-muted" title={item.url}>
             {item.url}
           </p>
         ) : (
-          <p className="text-xs text-muted">{formatBytes(item.size)} · 等待上传</p>
+          <p className="font-mono text-[11px] tabular-nums text-muted">{formatBytes(item.size)} · 等待上传</p>
         )}
       </div>
 
-      <Chip size="sm" variant="soft" color={statusColor(item.status)}>
-        {statusLabel(item)}
-      </Chip>
+      <span className={`shrink-0 font-mono text-xs tabular-nums ${statusClass(item.status)}`}>{statusLabel(item)}</span>
 
       <div className="flex shrink-0 items-center gap-1">
         {item.status === "done" && item.fileId && (
           <>
-            <Tooltip>
-              <Tooltip.Trigger>
-                <Button isIconOnly size="sm" variant="ghost" aria-label={`复制${defaultFormat}`} onPress={() => void copyText(quickCopy)}>
-                  {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content>复制 {LINK_FORMATS.find((f) => f.id === defaultFormat)?.label}</Tooltip.Content>
-            </Tooltip>
+            <Button size="sm" variant="secondary" onPress={() => void copyText(quickCopy)}>
+              {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
+              <span className="hidden sm:inline">{copied ? "已复制" : `复制 ${LINK_FORMATS.find((f) => f.id === defaultFormat)?.label ?? ""}`}</span>
+            </Button>
             <Dropdown>
-              <Button isIconOnly size="sm" variant="ghost" aria-label="更多复制格式">
-                <Link2 className="size-4" />
+              <Button size="sm" variant="ghost" aria-label="更多复制格式">
+                <span className="text-xs">其它格式</span>
               </Button>
               <Dropdown.Popover placement="bottom end">
-                <Dropdown.Menu onAction={(k) => void copyText(buildLink(item.fileId!, item.name, k as LinkFormat, linkOpts))}>
+                <Dropdown.Menu onAction={(k) => void copyText(buildLink(item.fileId!, item.name, String(k) as LinkFormat, linkOpts))}>
                   {LINK_FORMATS.map((f) => (
                     <Dropdown.Item key={f.id} id={f.id} textValue={f.label}>
                       <div className="flex flex-col">
                         <span>{f.label}</span>
-                        <span className="text-xs text-muted">{f.hint}</span>
+                        <span className="font-mono text-xs text-muted">{f.hint}</span>
                       </div>
                     </Dropdown.Item>
                   ))}
                 </Dropdown.Menu>
-                <Dropdown.Menu onAction={(k) => void copyText(String(k))}>
-                  <Dropdown.Section>
-                    {channelLinks({ name: item.fileId, metadata: { FileName: item.name } }, linkOpts)
-                      .slice(1)
-                      .map((l) => (
-                        <Dropdown.Item key={l.value} id={l.value} textValue={l.label}>
-                          {l.label}
-                        </Dropdown.Item>
-                      ))}
-                  </Dropdown.Section>
-                </Dropdown.Menu>
               </Dropdown.Popover>
             </Dropdown>
             {isImage && (
-              <Tooltip>
-                <Tooltip.Trigger>
-                  <Button isIconOnly size="sm" variant="ghost" aria-label="预览" onPress={preview.open}>
-                    <Eye className="size-4" />
-                  </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content>预览</Tooltip.Content>
-              </Tooltip>
+              <Button isIconOnly size="sm" variant="ghost" aria-label="预览" onPress={preview.open}>
+                <Eye className="size-4" />
+              </Button>
             )}
-            <Tooltip>
-              <Tooltip.Trigger>
-                <Button isIconOnly size="sm" variant="ghost" aria-label="打开" onPress={() => window.open(item.url, "_blank")}>
-                  <ExternalLink className="size-4" />
-                </Button>
-              </Tooltip.Trigger>
-              <Tooltip.Content>在新窗口打开</Tooltip.Content>
-            </Tooltip>
+            <Button isIconOnly size="sm" variant="ghost" aria-label="在新窗口打开" onPress={() => window.open(item.url, "_blank")}>
+              <ExternalLink className="size-4" />
+            </Button>
           </>
         )}
         {item.status === "uploading" ? (
@@ -191,17 +166,4 @@ export function UploadItem({ item, linkOpts, defaultFormat, onRemove }: Props) {
       </div>
     </li>
   );
-}
-
-export function useCopyFeedback() {
-  const [copied, setCopied] = useState(false);
-  return {
-    copied,
-    copy: async (text: string) => {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-      toast.success("已复制到剪贴板");
-    },
-  };
 }

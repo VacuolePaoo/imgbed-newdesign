@@ -47,7 +47,8 @@ function qs(params: Query): string {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(path, { credentials: "include", ...init });
+  // no-store：接口响应不带 Cache-Control，避免浏览器按启发式规则缓存旧配置（保存个性化设置后立即生效）
+  const res = await fetch(path, { credentials: "include", cache: "no-store", ...init });
   if (!res.ok) {
     let body: unknown = undefined;
     const text = await res.text().catch(() => "");
@@ -62,8 +63,25 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       res.statusText;
     throw new ApiError(res.status, msg, body);
   }
+  // 后端多数接口以 text/plain 返回 JSON 字符串，不能只按 Content-Type 判断
+  const text = await res.text();
   const ct = res.headers.get("content-type") || "";
-  return (ct.includes("json") ? res.json() : res.text()) as Promise<T>;
+  if (ct.includes("json")) {
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return text as unknown as T;
+    }
+  }
+  const trimmed = text.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      return JSON.parse(trimmed) as T;
+    } catch {
+      return text as unknown as T;
+    }
+  }
+  return text as unknown as T;
 }
 
 function json<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -335,4 +353,29 @@ export function previewKind(meta: FileMetadata | undefined): "image" | "video" |
   if (t.startsWith("video/")) return "video";
   if (t.startsWith("audio/")) return "audio";
   return "none";
+}
+
+/** 预览类型：FileType 缺失时用扩展名兜底（公开列表只回传部分元数据） */
+export function fileKind(meta: FileMetadata | undefined, id: string): "image" | "video" | "audio" | "none" {
+  const k = previewKind(meta);
+  if (k !== "none") return k;
+  const ext = (id.split(".").pop() || "").toLowerCase();
+  if (["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif"].includes(ext)) return "image";
+  if (["mp4", "webm", "mov", "m4v", "mkv", "ogv"].includes(ext)) return "video";
+  if (["mp3", "wav", "flac", "aac", "m4a", "opus", "oga"].includes(ext)) return "audio";
+  return "none";
+}
+
+/** 展示用文件名：优先后端 FileName；公开列表的 id 可能带 `时间戳_` 前缀，展示时剥离 */
+export function displayFileName(id: string, meta?: FileMetadata): string {
+  if (meta?.FileName) return meta.FileName;
+  const base = id.split("/").pop() || id;
+  return base.replace(/^\d{10,16}[_-]/, "") || base;
+}
+
+/** 旧数据 FileSize 以 MB 存储，换算成字节再格式化 */
+export function formatSizeMB(v?: number | string): string {
+  const mb = Number(v);
+  if (!Number.isFinite(mb) || mb <= 0) return "-";
+  return formatBytes(mb * 1024 * 1024);
 }

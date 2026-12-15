@@ -4,7 +4,8 @@ import { Button, Spinner, toast } from "@heroui/react";
 import type { Selection } from "@heroui/react";
 import { FolderX, RefreshCw, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, PageHeader, SiteHeader } from "@/components/shell";
+import { EmptyState, PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { BackgroundLayer } from "@/components/upload/background-layer";
 import { BatchBar } from "@/components/files/batch-bar";
 import { BatchMoveDialog } from "@/components/files/batch-move-dialog";
 import { BatchTagDialog } from "@/components/files/batch-tag-dialog";
@@ -163,33 +164,30 @@ export default function DashboardPage() {
 
   if (sessionLoading) {
     return (
-      <>
+      <div className="flex min-h-screen flex-col">
         <SiteHeader />
-        <main className="flex min-h-[60vh] items-center justify-center">
+        <main className="flex min-h-[60vh] flex-1 items-center justify-center">
           <Spinner size="lg" />
         </main>
-      </>
+      </div>
     );
   }
 
   if (!isAdmin) return null;
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <BackgroundLayer value={config?.adminBkImg} interval={config?.bkInterval} opacity={config?.bkOpacity} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <PageHeader
           title={t("files.title")}
           description={browser.indexed ? t("files.total", { n: browser.total }) : "索引正在构建，搜索结果可能不准确"}
           actions={
-            <button
-              type="button"
-              onClick={() => void browser.refresh()}
-              className="rounded-lg p-2 text-muted hover:bg-surface hover:text-foreground"
-              aria-label="刷新"
-            >
-              <RefreshCw className={`size-4 ${browser.loading ? "animate-spin" : ""}`} />
-            </button>
+            <Button size="sm" variant="secondary" isPending={browser.loading} onPress={() => void browser.refresh()}>
+              <RefreshCw className="size-3.5" />
+              刷新
+            </Button>
           }
         />
 
@@ -251,7 +249,7 @@ export default function DashboardPage() {
         ) : view === "grid" ? (
           <section className="relative">
             <DragSelectArea
-              className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+              className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
               onSelect={(ids, additive) =>
                 setSelected((prev) => {
                   const base = additive && prev !== "all" ? new Set(prev) : new Set<string>();
@@ -360,6 +358,7 @@ export default function DashboardPage() {
           onConfirm={() => void deleteSingle()}
         />
       </main>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

@@ -1,9 +1,18 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-/* 静态导出下没有服务端注入，这里统一声明应用级自定义 token 与基础排版 */
+/* 全站字体：根目录 MiSansVF.ttf 可变字体（100–900 字重轴），复制到 public/fonts 静态托管 */
+@font-face {
+  font-family: "MiSans";
+  src: url("/fonts/MiSansVF.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 静态导出下没有服务端注入，这里只声明应用级字体与基础排版；配色、圆角、组件样式全部沿用 HeroUI 默认主题 */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+  --font-sans: "MiSans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -17,7 +26,24 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-weight: 400;
+  font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 语义字重：标题偏粗（600），正文 400，控件/标签由组件或工具类设为 500，强调数字 600 */
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+}
+th {
+  font-weight: 500;
+}
+b,
+strong {
+  font-weight: 600;
 }
 
 /* 细滚动条，贴合 HeroUI 的 --scrollbar-* 变量 */
@@ -31,15 +57,14 @@ body {
   color: var(--accent-soft-foreground);
 }
 
-/* 拖拽上传区域的可复用虚线框 */
+/* 拖拽上传区域 */
 .drop-zone {
   border: 1.5px dashed var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   transition:
     border-color 150ms ease,
-    background-color 150ms ease,
-    transform 150ms ease;
+    background-color 150ms ease;
 }
 .drop-zone[data-active="true"] {
   border-color: var(--accent);

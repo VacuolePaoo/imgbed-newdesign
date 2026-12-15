@@ -7,8 +7,18 @@
 export interface UserConfig {
   siteTitle?: string;
   siteIcon?: string;
+  /** 图床名称（页面主标题/页脚署名） */
+  ownerName?: string;
+  /** 图床 Logo（导航栏品牌图） */
+  logoUrl?: string;
+  /** Logo 点击跳转链接 */
+  logoLink?: string;
   defaultLanguage?: "zh-CN" | "en";
   announcement?: string;
+  loginBkImg?: unknown;
+  uploadBkImg?: unknown;
+  adminBkImg?: unknown;
+  adminLoginBkImg?: unknown;
   announcementRefreshAt?: number;
   serverAddress?: string;
   urlPrefix?: string;

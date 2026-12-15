@@ -1,11 +1,14 @@
 "use client";
 
-import { Button, Chip, Spinner, Switch, toast } from "@heroui/react";
+import { Button, Card, Spinner, Switch, toast } from "@heroui/react";
 import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { EmptyState, PageHeader, SiteHeader } from "@/components/shell";
+import { EmptyState, PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { BackgroundLayer } from "@/components/upload/background-layer";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FileThumb } from "@/components/files/file-thumb";
 import { useSession } from "@/hooks/use-session";
+import { useSite } from "@/hooks/use-site";
 import { api, formatDate } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type { FileItem, IpStat } from "@/types/api";
@@ -15,7 +18,9 @@ const PAGE_SIZE = 20;
 /** 访客 IP 管理：按 IP 统计上传量，支持拉黑 / 放行与查看该 IP 上传的文件 */
 export default function CustomerConfigPage() {
   const { isAdmin, loading: sessionLoading } = useSession();
+  const { config } = useSite();
   const { t } = useI18n();
+  const [pendingBlock, setPendingBlock] = useState<IpStat | null>(null);
   const [rows, setRows] = useState<IpStat[]>([]);
   const [blocked, setBlocked] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -55,21 +60,35 @@ export default function CustomerConfigPage() {
   }, [isAdmin, load]);
 
   async function toggleAllow(row: IpStat, allow: boolean) {
+    if (!allow) {
+      setPendingBlock(row);
+      return;
+    }
     setSwitching(row.ip);
     try {
-      if (allow) {
-        await api.whiteIp(row.ip);
-        setBlocked((prev) => {
-          const next = new Set(prev);
-          next.delete(row.ip);
-          return next;
-        });
-        toast.success(`已允许 ${row.ip} 上传`);
-      } else {
-        await api.blockIp(row.ip);
-        setBlocked((prev) => new Set(prev).add(row.ip));
-        toast.success(`已禁止 ${row.ip} 上传`);
-      }
+      await api.whiteIp(row.ip);
+      setBlocked((prev) => {
+        const next = new Set(prev);
+        next.delete(row.ip);
+        return next;
+      });
+      toast.success(`已允许 ${row.ip} 上传`);
+    } catch {
+      toast.danger("更新上传权限失败");
+    } finally {
+      setSwitching(null);
+    }
+  }
+
+  async function confirmBlock() {
+    const row = pendingBlock;
+    setPendingBlock(null);
+    if (!row) return;
+    setSwitching(row.ip);
+    try {
+      await api.blockIp(row.ip);
+      setBlocked((prev) => new Set(prev).add(row.ip));
+      toast.success(`已禁止 ${row.ip} 上传`);
     } catch {
       toast.danger("更新上传权限失败");
     } finally {
@@ -97,28 +116,25 @@ export default function CustomerConfigPage() {
 
   if (sessionLoading) {
     return (
-      <>
+      <div className="flex min-h-screen flex-col">
         <SiteHeader />
-        <main className="flex min-h-[60vh] items-center justify-center">
+        <main className="flex min-h-[60vh] flex-1 items-center justify-center">
           <Spinner size="lg" />
         </main>
-      </>
+      </div>
     );
   }
   if (!isAdmin) return null;
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <BackgroundLayer value={config?.adminBkImg} interval={config?.bkInterval} opacity={config?.bkOpacity} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <PageHeader
           title={t("visitors.title")}
           description={t("visitors.desc")}
-          actions={
-            <Chip variant="soft" size="sm">
-              已拉黑 {blocked.size} 个 IP
-            </Chip>
-          }
+          actions={<span className="font-mono text-xs tabular-nums text-muted">{blocked.size > 0 ? `已禁止 ${blocked.size} 个 IP` : "暂无禁止的 IP"}</span>}
         />
 
         {loading ? (
@@ -128,10 +144,10 @@ export default function CustomerConfigPage() {
         ) : rows.length === 0 ? (
           <EmptyState icon={<Users className="size-6" />} title="暂无上传记录" description="有用户上传后，这里会显示对应 IP 的统计" />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+          <Card className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-muted">
+                <tr className="border-b border-separator text-left text-xs text-muted">
                   <th className="w-8 px-2 py-2" />
                   <th className="px-3 py-2 font-medium">{t("visitors.ip")}</th>
                   <th className="px-3 py-2 font-medium">{t("visitors.address")}</th>
@@ -156,22 +172,27 @@ export default function CustomerConfigPage() {
                             {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                           </Button>
                         </td>
-                        <td className="px-3 py-2 font-mono text-xs">{row.ip}</td>
-                        <td className="px-3 py-2 text-muted">{row.address || "未知"}</td>
-                        <td className="px-3 py-2 tabular-nums">{row.count}</td>
+                        <td className="px-3 py-2 font-mono text-xs tabular-nums">{row.ip}</td>
+                        <td className="px-3 py-2 text-muted">{row.address || "—"}</td>
+                        <td className="px-3 py-2 font-mono tabular-nums">{row.count}</td>
                         <td className="px-3 py-2">
-                          <Switch
-                            isSelected={!blocked.has(row.ip)}
-                            isDisabled={switching === row.ip}
-                            onChange={(v) => void toggleAllow(row, v)}
-                            aria-label={`允许 ${row.ip} 上传`}
-                          >
-                            <Switch.Content>
-                              <Switch.Control>
-                                <Switch.Thumb />
-                              </Switch.Control>
-                            </Switch.Content>
-                          </Switch>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              isSelected={!blocked.has(row.ip)}
+                              isDisabled={switching === row.ip}
+                              onChange={(v) => void toggleAllow(row, v)}
+                              aria-label={`允许 ${row.ip} 上传`}
+                            >
+                              <Switch.Content>
+                                <Switch.Control>
+                                  <Switch.Thumb />
+                                </Switch.Control>
+                              </Switch.Content>
+                            </Switch>
+                            <span className={`text-xs ${blocked.has(row.ip) ? "text-danger" : "text-muted"}`}>
+                              {blocked.has(row.ip) ? "已禁止" : "允许"}
+                            </span>
+                          </div>
                         </td>
                       </tr>
                       {isOpen && (
@@ -205,7 +226,7 @@ export default function CustomerConfigPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Card>
         )}
 
         {hasMore && !loading && (
@@ -215,7 +236,17 @@ export default function CustomerConfigPage() {
             </Button>
           </div>
         )}
+
+        <ConfirmDialog
+          isOpen={pendingBlock !== null}
+          onOpenChange={(open) => !open && setPendingBlock(null)}
+          title="禁止该 IP 上传？"
+          description={`${pendingBlock?.ip ?? ""} 将无法再上传文件，已上传的文件不受影响，可随时恢复。`}
+          confirmLabel="禁止上传"
+          onConfirm={() => void confirmBlock()}
+        />
       </main>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

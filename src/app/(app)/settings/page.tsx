@@ -3,7 +3,9 @@
 import { Spinner, Tabs, type Key } from "@heroui/react";
 import { CloudUpload, Gauge, Globe, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { PageHeader, SiteHeader } from "@/components/shell";
+import { PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { BackgroundLayer } from "@/components/upload/background-layer";
+import { useSite } from "@/hooks/use-site";
 import { AISettingsTab } from "@/components/settings/ai-tab";
 import { OthersSettingsTab } from "@/components/settings/others-tab";
 import { PageSettingsTab } from "@/components/settings/page-tab";
@@ -35,6 +37,7 @@ function readHash(): TabKey {
 export default function SettingsPage() {
   const { isAdmin, loading } = useSession();
   const { t } = useI18n();
+  const { config } = useSite();
   const [tab, setTab] = useState<TabKey>("status");
   const [vertical, setVertical] = useState(false);
 
@@ -67,21 +70,22 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <>
+      <div className="flex min-h-screen flex-col">
         <SiteHeader />
-        <main className="flex min-h-[60vh] items-center justify-center">
+        <main className="flex min-h-[60vh] flex-1 items-center justify-center">
           <Spinner size="lg" />
         </main>
-      </>
+      </div>
     );
   }
 
   if (!isAdmin) return null;
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <BackgroundLayer value={config?.adminBkImg} interval={config?.bkInterval} opacity={config?.bkOpacity} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <PageHeader title={t("settings.title")} description={t("settings.desc")} />
 
         <Tabs
@@ -127,6 +131,7 @@ export default function SettingsPage() {
           </Tabs.Panel>
         </Tabs>
       </main>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

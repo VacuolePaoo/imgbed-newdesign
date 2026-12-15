@@ -154,6 +154,7 @@ export function SecuritySettingsTab() {
         <Select
           aria-label="审查服务"
           selectedKey={upload.moderate.channel}
+          placeholder="选择审查服务"
           onSelectionChange={(k) => k && setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, channel: String(k) } } })}
         >
           <Label>审查服务</Label>

@@ -10,6 +10,7 @@ import type { OthersSettings } from "./types";
 /** 其他设置：遥测 / Cloudflare API / 随机图 / 公开浏览 / WebDAV */
 export function OthersSettingsTab() {
   const [config, setConfig] = useState<OthersSettings | null>(null);
+  const [snapshot, setSnapshot] = useState("");
   const [channels, setChannels] = useState<Channels | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -21,6 +22,7 @@ export function OthersSettingsTab() {
           api.channels().catch(() => null),
         ]);
         setConfig(cfg);
+        setSnapshot(JSON.stringify(cfg));
         setChannels(chs);
       } catch (e) {
         toast.danger(e instanceof ApiError ? e.message : "加载设置失败");
@@ -33,6 +35,7 @@ export function OthersSettingsTab() {
     setSaving(true);
     try {
       await api.saveSettings("others", config);
+      setSnapshot(JSON.stringify(config));
       toast.success("设置已保存");
     } catch (e) {
       toast.danger(e instanceof ApiError ? e.message : "保存失败");
@@ -147,6 +150,7 @@ export function OthersSettingsTab() {
         <Select
           aria-label="上传渠道类型"
           selectedKey={webDAV.uploadChannel || undefined}
+          placeholder="选择渠道类型"
           onSelectionChange={(k) => {
             const type = k ? String(k) : "";
             setConfig({ ...config, webDAV: { ...webDAV, uploadChannel: type, channelName: "" } });
@@ -170,6 +174,7 @@ export function OthersSettingsTab() {
           <Select
             aria-label="上传渠道名称"
             selectedKey={webDAV.channelName || undefined}
+            placeholder="选择渠道名称"
             onSelectionChange={(k) => setConfig({ ...config, webDAV: { ...webDAV, channelName: k ? String(k) : "" } })}
           >
             <Label>上传渠道名称</Label>
@@ -189,7 +194,7 @@ export function OthersSettingsTab() {
         )}
       </SettingsSection>
 
-      <SaveBar onSave={() => void save()} saving={saving} />
+      <SaveBar onSave={() => void save()} saving={saving} dirty={JSON.stringify(config) !== snapshot} />
     </div>
   );
 }

@@ -7,13 +7,30 @@ import type { UserConfig } from "@/types/api";
 interface SiteContextValue {
   config: UserConfig | null;
   loading: boolean;
+  /** 浏览器标题（siteTitle） */
   title: string;
+  /** 站点署名（ownerName > siteTitle），用于页脚、登录页与品牌区 */
+  ownerName: string;
+  /** 品牌图：logoUrl 优先，其次 siteIcon；都没有时为空串（由调用方决定占位） */
+  logo: string;
+  /** Logo 跳转链接（logoLink，未配置时为空） */
+  logoLink: string;
   refresh: () => Promise<void>;
 }
 
 const SiteContext = createContext<SiteContextValue | null>(null);
 
 const FALLBACK_TITLE = "ImgBed";
+
+function ensureLink(rel: string): HTMLLinkElement {
+  let link = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = rel;
+    document.head.appendChild(link);
+  }
+  return link;
+}
 
 export function SiteProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<UserConfig | null>(null);
@@ -33,31 +50,30 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
     void load();
   }, [load]);
 
-  /** 同步到 document.title / favicon，并广播给其它标签页 */
+  /** 同步 document.title / favicon：站点图标与 Logo 都要真正生效 */
   useEffect(() => {
     if (!config) return;
-    const title = config.siteTitle || FALLBACK_TITLE;
+    const title = config.siteTitle || config.ownerName || FALLBACK_TITLE;
     document.title = title;
-    if (config.siteIcon) {
-      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-      if (!link) {
-        link = document.createElement("link");
-        link.rel = "icon";
-        document.head.appendChild(link);
-      }
-      link.href = config.siteIcon;
+    const icon = config.siteIcon || config.logoUrl;
+    if (icon) {
+      ensureLink("icon").href = icon;
+      ensureLink("apple-touch-icon").href = icon;
     }
   }, [config]);
 
-  const value = useMemo<SiteContextValue>(
-    () => ({
+  const value = useMemo<SiteContextValue>(() => {
+    const title = config?.siteTitle || FALLBACK_TITLE;
+    return {
       config,
       loading,
-      title: config?.siteTitle || FALLBACK_TITLE,
+      title,
+      ownerName: config?.ownerName || title,
+      logo: config?.logoUrl || config?.siteIcon || "",
+      logoLink: config?.logoLink || "",
       refresh: load,
-    }),
-    [config, loading, load],
-  );
+    };
+  }, [config, loading, load]);
 
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;
 }

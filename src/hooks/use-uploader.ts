@@ -43,6 +43,39 @@ export function loadUploadOptions(): UploadOptions {
   }
 }
 
+/** 本地是否已有用户调整过的上传设置（没有时才使用后台默认值，对齐旧版 store 优先级） */
+export function hasSavedUploadOptions(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return !!localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
+
+/** 由后台「上传默认设置」生成初始上传选项（对齐旧版 UploadHome 的默认值逻辑） */
+export function defaultOptionsFromConfig(c: Record<string, unknown> | null | undefined): UploadOptions {
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const flag = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
+  const nameType = String(c?.defaultUploadNameType || "");
+  return {
+    ...DEFAULT_UPLOAD_OPTIONS,
+    uploadChannel: c?.defaultUploadChannel ? String(c.defaultUploadChannel) : undefined,
+    channelName: c?.defaultChannelName ? String(c.defaultChannelName) : undefined,
+    uploadFolder: c?.defaultUploadFolder ? String(c.defaultUploadFolder) : "",
+    uploadNameType: (["default", "index", "origin", "short"].includes(nameType) ? nameType : "default") as UploadOptions["uploadNameType"],
+    compress: {
+      customerCompress: flag(c?.defaultCustomerCompress, DEFAULT_UPLOAD_OPTIONS.compress.customerCompress),
+      compressBar: num(c?.defaultCompressBar) ?? DEFAULT_UPLOAD_OPTIONS.compress.compressBar,
+      compressQuality: num(c?.defaultCompressQuality) ?? DEFAULT_UPLOAD_OPTIONS.compress.compressQuality,
+      convertToWebp: flag(c?.defaultConvertToWebp, DEFAULT_UPLOAD_OPTIONS.compress.convertToWebp),
+    },
+  };
+}
+
 export function saveUploadOptions(o: UploadOptions) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(o));

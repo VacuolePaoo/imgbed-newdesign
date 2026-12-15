@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useSite } from "@/hooks/use-site";
 
 export type Locale = "zh-CN" | "en-US";
 
@@ -8,14 +9,24 @@ type Dict = Record<string, string>;
 
 const ZH: Dict = {
   "nav.upload": "上传",
+  "nav.browse": "图库",
   "nav.files": "文件",
   "nav.visitors": "访客",
   "nav.settings": "设置",
-  "nav.admin": "管理员",
+  "nav.admin": "已登录管理员",
   "nav.logout": "退出登录",
+  "nav.login": "管理登录",
   "nav.theme": "切换主题",
   "nav.language": "切换语言",
+  "theme.label": "主题",
+  "theme.light": "浅色",
+  "theme.dark": "深色",
+  "theme.system": "跟随系统",
+  "footer.more": "项目主页",
   "common.copy": "复制",
+  "common.copyLink": "复制链接",
+  "common.copied": "已复制",
+  "common.open": "打开",
   "common.save": "保存",
   "common.cancel": "取消",
   "common.delete": "删除",
@@ -24,10 +35,18 @@ const ZH: Dict = {
   "common.loading": "加载中…",
   "common.retry": "重试",
   "common.close": "关闭",
+  "common.done": "完成",
   "upload.title": "上传文件",
   "upload.desc": "拖放、选择或粘贴文件，上传后即可复制链接",
-  "upload.drop": "拖放文件到此处，或点击选择",
-  "upload.dropHint": "支持多文件、文件夹拖入与内层目录结构保留",
+  "upload.drop": "拖放文件到此处",
+  "upload.dropHint": "也可直接粘贴剪贴板里的截图；拖入文件夹会保留内部目录结构",
+  "upload.pickFiles": "选择文件",
+  "upload.modeFiles": "本地文件",
+  "upload.modeFetch": "链接转存",
+  "upload.modeExternal": "登记外链",
+  "upload.fetchDesc": "把远程链接的内容下载一份，转存到自己的空间，得到由本站托管的链接",
+  "upload.fetchSuccess": "已加入上传队列",
+  "upload.fetchFailed": "无法获取该链接的内容",
   "upload.pickFolder": "选择文件夹",
   "upload.dropAria": "拖放文件到此处或点击选择",
   "upload.scanning": "正在读取文件夹…",
@@ -50,6 +69,11 @@ const ZH: Dict = {
   "upload.fetchAria": "通过链接上传",
   "upload.fetchPlaceholder": "粘贴图片链接，回车抓取",
   "upload.external": "外链模式",
+  "upload.externalTitle": "登记外链",
+  "upload.expirySupported": "支持设置有效期",
+  "upload.modeLabel": "上传方式",
+  "upload.copiedAll": "已复制全部链接",
+  "upload.historyOpen": "查看全部",
   "files.title": "文件管理",
   "files.total": "共 {n} 个文件",
   "files.empty": "这里还没有文件",
@@ -59,6 +83,7 @@ const ZH: Dict = {
   "files.zip": "打包下载",
   "browse.title": "公开文件",
   "browse.dir": "文件夹",
+  "browse.filesCount": "共 {n} 个文件",
   "visitors.title": "访客管理",
   "visitors.desc": "按来源 IP 统计上传次数，可直接禁止或恢复某个 IP 的上传权限",
   "visitors.ip": "IP 地址",
@@ -81,14 +106,24 @@ const ZH: Dict = {
 
 const EN: Dict = {
   "nav.upload": "Upload",
+  "nav.browse": "Gallery",
   "nav.files": "Files",
   "nav.visitors": "Visitors",
   "nav.settings": "Settings",
-  "nav.admin": "Admin",
+  "nav.admin": "Signed in as admin",
   "nav.logout": "Sign out",
-  "nav.theme": "Toggle theme",
-  "nav.language": "Switch language",
+  "nav.login": "Admin sign in",
+  "nav.theme": "Theme",
+  "nav.language": "Language",
+  "theme.label": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System",
+  "footer.more": "Project home",
   "common.copy": "Copy",
+  "common.copyLink": "Copy link",
+  "common.copied": "Copied",
+  "common.open": "Open",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.delete": "Delete",
@@ -97,10 +132,18 @@ const EN: Dict = {
   "common.loading": "Loading…",
   "common.retry": "Retry",
   "common.close": "Close",
+  "common.done": "Done",
   "upload.title": "Upload files",
   "upload.desc": "Drop, pick or paste files, then copy the links",
-  "upload.drop": "Drop files here, or click to choose",
-  "upload.dropHint": "Multiple files and folders are supported, nested paths are preserved",
+  "upload.drop": "Drop files here",
+  "upload.dropHint": "You can also paste a screenshot; dropped folders keep their structure",
+  "upload.pickFiles": "Choose files",
+  "upload.modeFiles": "Local files",
+  "upload.modeFetch": "Fetch from URL",
+  "upload.modeExternal": "Register links",
+  "upload.fetchDesc": "Download the remote file once and store your own copy on this site",
+  "upload.fetchSuccess": "Added to the upload queue",
+  "upload.fetchFailed": "Could not fetch this link",
   "upload.pickFolder": "Choose folder",
   "upload.dropAria": "Drop files here or click to choose",
   "upload.scanning": "Reading folder…",
@@ -123,6 +166,11 @@ const EN: Dict = {
   "upload.fetchAria": "Upload via link",
   "upload.fetchPlaceholder": "Paste an image link and press Enter",
   "upload.external": "External link mode",
+  "upload.externalTitle": "Register links",
+  "upload.expirySupported": "Expiry supported",
+  "upload.modeLabel": "Upload method",
+  "upload.copiedAll": "All links copied",
+  "upload.historyOpen": "View all",
   "files.title": "File manager",
   "files.total": "{n} files in total",
   "files.empty": "No files yet",
@@ -132,6 +180,7 @@ const EN: Dict = {
   "files.zip": "Download as ZIP",
   "browse.title": "Public files",
   "browse.dir": "Folders",
+  "browse.filesCount": "{n} files",
   "visitors.title": "Visitors",
   "visitors.desc": "Upload counts per IP; block or restore an IP instantly",
   "visitors.ip": "IP address",
@@ -167,14 +216,34 @@ const I18nContext = createContext<Ctx | null>(null);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("zh-CN");
+  const [touched, setTouched] = useState(false);
+  const { config } = useSite();
 
+  // 本地存过就按本地；否则跟随后台「默认语言」设置
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "en-US" || saved === "zh-CN") setLocaleState(saved);
+    if (saved === "en-US" || saved === "zh-CN") {
+      setLocaleState(saved);
+      document.documentElement.lang = saved;
+      setTouched(true);
+    }
   }, []);
+
+  useEffect(() => {
+    if (touched) return;
+    const preset = config?.defaultLanguage;
+    if (preset === "en") {
+      setLocaleState("en-US");
+      document.documentElement.lang = "en-US";
+    } else if (preset === "zh-CN") {
+      setLocaleState("zh-CN");
+      document.documentElement.lang = "zh-CN";
+    }
+  }, [config?.defaultLanguage, touched]);
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
+    setTouched(true);
     localStorage.setItem(STORAGE_KEY, l);
     document.documentElement.lang = l;
   }, []);

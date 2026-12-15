@@ -1,11 +1,12 @@
 "use client";
 
-import { Checkbox, Chip, Tooltip } from "@heroui/react";
-import { Link as LinkIcon } from "lucide-react";
+import { Button, Checkbox, Chip, toast } from "@heroui/react";
+import { Copy, ExternalLink } from "lucide-react";
 import { useRef } from "react";
 import type { FileItem } from "@/types/api";
-import { formatBytes, formatDate, previewKind, previewUrl } from "@/lib/api";
+import { fileUrl, formatBytes, formatDate, formatSizeMB, previewKind, previewUrl } from "@/lib/api";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useSite } from "@/hooks/use-site";
 import { FileThumb } from "./file-thumb";
 
 interface Props {
@@ -24,11 +25,19 @@ export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Prop
   const isBlocked = m.ListType === "Block";
   const isVideo = previewKind(m) === "video";
   const suppressClick = useRef(false);
+  const { config } = useSite();
   const press = useLongPress(() => {
     suppressClick.current = true;
     onLongPress?.();
     setTimeout(() => (suppressClick.current = false), 600);
   });
+  const size = m.FileSizeBytes != null ? formatBytes(m.FileSizeBytes) : formatSizeMB(m.FileSize);
+  const tags = m.Tags || [];
+
+  async function copyLink() {
+    await navigator.clipboard.writeText(fileUrl(config?.urlPrefix as string | undefined, item.name));
+    toast.success("已复制链接");
+  }
 
   return (
     <div
@@ -62,7 +71,7 @@ export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Prop
             }}
           />
         ) : (
-          <FileThumb id={item.name} meta={m} className="size-full object-cover" />
+          <FileThumb id={item.name} meta={m} className="size-full" />
         )}
         {isBlocked && (
           <span className="absolute left-2 top-2">
@@ -75,7 +84,8 @@ export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Prop
           </span>
         )}
       </button>
-      <div className="flex items-start gap-2 p-3">
+
+      <div className="flex items-start gap-2 p-3 pb-1.5">
         <Checkbox
           isSelected={selected}
           onChange={onToggle}
@@ -94,33 +104,34 @@ export function FileCard({ item, selected, onToggle, onOpen, onLongPress }: Prop
           <p className="truncate text-sm font-medium" title={name}>
             {name}
           </p>
-          <p className="truncate text-xs text-muted">
-            {formatBytes(m.FileSizeBytes ?? Number(m.FileSize))} · {formatDate(m.TimeStamp)}
+          <p className="truncate text-xs tabular-nums text-muted" title={`${size} · ${formatDate(m.TimeStamp)}`}>
+            {size} · {formatDate(m.TimeStamp)}
           </p>
         </div>
-        <Tooltip>
-          <Tooltip.Trigger>
-            <a
-              href={previewUrl(item.name)}
-              target="_blank"
-              rel="noreferrer"
-              className="text-muted hover:text-foreground"
-              onClick={(e) => e.stopPropagation()}
-              aria-label="打开文件"
-            >
-              <LinkIcon className="size-4" />
-            </a>
-          </Tooltip.Trigger>
-          <Tooltip.Content>在新窗口打开</Tooltip.Content>
-        </Tooltip>
       </div>
-      {m.Tags && m.Tags.length > 0 && (
-        <div className="flex flex-wrap gap-1 px-3 pb-3">
-          {m.Tags.slice(0, 3).map((t) => (
-            <Chip key={t} size="sm" variant="soft" color="accent">{t}</Chip>
+
+      <div className="mt-auto flex min-h-9 items-center justify-between gap-1.5 px-3 pb-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          {tags.slice(0, 2).map((t) => (
+            <Chip key={t} size="sm" variant="soft" color="accent" className="max-w-24">
+              <span className="truncate">{t}</span>
+            </Chip>
           ))}
+          {tags.length > 2 && (
+            <Chip size="sm" variant="soft">
+              +{tags.length - 2}
+            </Chip>
+          )}
         </div>
-      )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button size="sm" variant="ghost" isIconOnly aria-label="复制链接" onPress={() => void copyLink()}>
+            <Copy className="size-3.5" />
+          </Button>
+          <Button size="sm" variant="ghost" isIconOnly aria-label="在新窗口打开" onPress={() => window.open(previewUrl(item.name), "_blank")}>
+            <ExternalLink className="size-3.5" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

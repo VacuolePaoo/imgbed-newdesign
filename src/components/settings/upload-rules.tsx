@@ -66,6 +66,7 @@ export function UploadRulesSections({
             <Select
               aria-label="默认有效期"
               selectedKey={fileExpiry.defaultExpire}
+              placeholder="选择默认有效期"
               onSelectionChange={(k) => k && onExpiryChange({ ...fileExpiry, defaultExpire: String(k) })}
             >
               <Label>默认有效期</Label>
@@ -103,6 +104,7 @@ export function UploadRulesSections({
             <Select
               aria-label="限制模式"
               selectedKey={fileFormat.mode}
+              placeholder="选择限制模式"
               onSelectionChange={(k) => k && onFormatChange({ ...fileFormat, mode: k as FileFormatConfig["mode"] })}
             >
               <Label>限制模式</Label>

@@ -217,6 +217,7 @@ export function AISettingsTab() {
           <Select
             aria-label="打标模型"
             selectedKey={tags.modelId || null}
+            placeholder="选择用于打标的模型"
             onSelectionChange={(k) => k && setCfg({ ...cfg, capabilities: { "image.tags": { ...tags, modelId: String(k) } } })}
           >
             <Label>打标模型</Label>
@@ -236,6 +237,7 @@ export function AISettingsTab() {
           <Select
             aria-label="标签语言"
             selectedKey={tags.language}
+            placeholder="选择标签语言"
             onSelectionChange={(k) => k && setCfg({ ...cfg, capabilities: { "image.tags": { ...tags, language: String(k) as "zh-CN" | "en" } } })}
           >
             <Label>标签语言</Label>

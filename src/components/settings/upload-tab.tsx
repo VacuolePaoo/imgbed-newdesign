@@ -1,7 +1,7 @@
 "use client";
 
 import { Spinner, toast } from "@heroui/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { ChannelSection } from "./channel-section";
 import { SaveBar } from "./shared";
@@ -11,12 +11,17 @@ import { CHANNEL_SECTION_ORDER, type UploadSectionData, type UploadSettings } fr
 /** 上传设置：各渠道配置 + 有效期 / 格式限制 */
 export function UploadSettingsTab() {
   const [config, setConfig] = useState<UploadSettings | null>(null);
+  const [snapshot, setSnapshot] = useState("");
   const [saving, setSaving] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     void api
       .getSettings<UploadSettings>("upload")
-      .then(setConfig)
+      .then((c) => {
+        setConfig(c);
+        setSnapshot(JSON.stringify(c));
+      })
       .catch((e) => toast.danger(e instanceof ApiError ? e.message : "加载设置失败"));
   }, []);
 
@@ -33,6 +38,7 @@ export function UploadSettingsTab() {
     setSaving(true);
     try {
       await api.saveSettings("upload", config);
+      setSnapshot(JSON.stringify(config));
       toast.success("设置已保存");
     } catch (e) {
       toast.danger(e instanceof ApiError ? e.message : "保存失败");
@@ -50,7 +56,7 @@ export function UploadSettingsTab() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" ref={ref}>
       {CHANNEL_SECTION_ORDER.map(({ type, label }) => (
         <ChannelSection
           key={type}
@@ -68,7 +74,7 @@ export function UploadSettingsTab() {
         onFormatChange={(v) => setConfig({ ...config, fileFormat: v })}
       />
 
-      <SaveBar onSave={() => void save()} saving={saving} />
+      <SaveBar onSave={() => void save()} saving={saving} dirty={JSON.stringify(config) !== snapshot} />
     </div>
   );
 }

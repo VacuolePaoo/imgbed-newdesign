@@ -22,7 +22,7 @@ const NAME_TYPES = [
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3.5">
       <h3 className="text-sm font-semibold text-muted">{title}</h3>
       {children}
     </section>
@@ -129,7 +129,7 @@ export function UploadSettingsPanel({ value, onChange, channels, expiryOptions, 
             <Switch.Control>
               <Switch.Thumb />
             </Switch.Control>
-            超过阈值时客户端压缩
+            超过压缩阈值时，先在浏览器里压一遍
           </Switch.Content>
         </Switch>
         {value.compress.customerCompress && (
@@ -166,18 +166,6 @@ export function UploadSettingsPanel({ value, onChange, channels, expiryOptions, 
             服务端压缩（Telegram 渠道）
           </Switch.Content>
         </Switch>
-      </Section>
-
-      <Section title="上传方式">
-        <Switch isSelected={value.externalMode} onChange={(v) => onChange({ externalMode: v })}>
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            外链模式（只登记链接，不下载文件）
-          </Switch.Content>
-        </Switch>
-        <Description>开启后上传页改为粘贴链接，文件仍以 external 渠道写入索引，链接保留原始地址。</Description>
       </Section>
 
       <Section title="链接格式">

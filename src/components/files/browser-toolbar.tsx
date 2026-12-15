@@ -1,6 +1,6 @@
 "use client";
 
-import { Breadcrumbs, Button, Dropdown, ListBox, SearchField, Select, ToggleButton, ToggleButtonGroup, Tooltip } from "@heroui/react";
+import { Button, Dropdown, ListBox, SearchField, Select, ToggleButton, ToggleButtonGroup, Tooltip } from "@heroui/react";
 import { ArrowDownAZ, ArrowUpAZ, Filter, FolderTree, LayoutGrid, List, X } from "lucide-react";
 import type { Channels } from "@/types/api";
 import type { Filters, SortField, SortOrder } from "@/hooks/use-file-browser";
@@ -42,36 +42,38 @@ export function BrowserToolbar(props: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Breadcrumbs>
-          <Breadcrumbs.Item href="/dashboard">全部文件</Breadcrumbs.Item>
+      <div className="flex items-center gap-2">
+        <nav aria-label="当前目录" className="flex min-w-0 flex-wrap items-center gap-1 text-[15px]">
+          <button
+            type="button"
+            onClick={() => onDir("")}
+            className={`rounded px-1 py-0.5 font-semibold tracking-tight ${parts.length ? "text-muted hover:text-foreground" : "text-foreground"}`}
+          >
+            全部文件
+          </button>
           {parts.map((p, i) => {
             const path = parts.slice(0, i + 1).join("/");
-            return i === parts.length - 1 ? (
-              <Breadcrumbs.Item key={path}>{p}</Breadcrumbs.Item>
-            ) : (
-              <Breadcrumbs.Item key={path} href={`/dashboard?dir=${encodeURIComponent(path)}`}>
-                {p}
-              </Breadcrumbs.Item>
+            const last = i === parts.length - 1;
+            return (
+              <span key={path} className="flex items-center gap-1">
+                <span className="text-muted" aria-hidden>/</span>
+                {last ? (
+                  <span className="rounded px-1 py-0.5 font-semibold tracking-tight">{p}</span>
+                ) : (
+                  <button type="button" onClick={() => onDir(path)} className="rounded px-1 py-0.5 text-muted hover:text-foreground">
+                    {p}
+                  </button>
+                )}
+              </span>
             );
           })}
-        </Breadcrumbs>
-        <div className="ml-auto flex items-center gap-2">
-          {onOpenDirs && (
-            <Button size="sm" variant="secondary" className="md:hidden" aria-label="打开目录列表" onPress={onOpenDirs}>
-              <FolderTree className="size-4" />
-              目录
-            </Button>
-          )}
-          <ToggleButtonGroup aria-label="视图">
-            <ToggleButton isIconOnly aria-label="网格" isSelected={view === "grid"} onChange={() => onView("grid")}>
-              <LayoutGrid className="size-4" />
-            </ToggleButton>
-            <ToggleButton isIconOnly aria-label="列表" isSelected={view === "list"} onChange={() => onView("list")}>
-              <List className="size-4" />
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </div>
+        </nav>
+        {onOpenDirs && (
+          <Button size="sm" variant="secondary" className="ml-auto md:hidden" aria-label="打开目录列表" onPress={onOpenDirs}>
+            <FolderTree className="size-4" />
+            目录
+          </Button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -184,6 +186,17 @@ export function BrowserToolbar(props: Props) {
             </div>
           </Dropdown.Popover>
         </Dropdown>
+
+        <ToggleButtonGroup aria-label="视图" className="ml-auto">
+          <ToggleButton aria-label="网格视图" isSelected={view === "grid"} onChange={() => onView("grid")}>
+            <LayoutGrid className="size-3.5" />
+            <span className="text-xs">网格</span>
+          </ToggleButton>
+          <ToggleButton aria-label="列表视图" isSelected={view === "list"} onChange={() => onView("list")}>
+            <List className="size-3.5" />
+            <span className="text-xs">列表</span>
+          </ToggleButton>
+        </ToggleButtonGroup>
       </div>
     </div>
   );

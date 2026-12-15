@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Drawer, useOverlayState } from "@heroui/react";
+import { Button, Modal, useOverlayState } from "@heroui/react";
 import { Settings2 } from "lucide-react";
 import type { Channels } from "@/types/api";
 import type { UploadOptions } from "@/hooks/use-uploader";
@@ -15,24 +15,25 @@ interface Props {
   dirSuggestions: string[];
 }
 
+/** 上传设置：居中弹窗，宽屏两列排布，避免侧边抽屉的视觉偏移 */
 export function UploadSettingsDrawer({ value, onChange, channels, expiryOptions, dirSuggestions }: Props) {
   const state = useOverlayState();
   const { t } = useI18n();
 
   return (
-    <Drawer state={state}>
+    <Modal state={state}>
       <Button variant="secondary" onPress={state.open}>
         <Settings2 className="size-4" />
         {t("upload.settings")}
       </Button>
-      <Drawer.Backdrop>
-        <Drawer.Content placement="right" className="w-full max-w-md">
-          <Drawer.Dialog>
-            <Drawer.CloseTrigger />
-            <Drawer.Header>
-              <Drawer.Heading>上传设置</Drawer.Heading>
-            </Drawer.Header>
-            <Drawer.Body>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="sm:max-w-2xl">
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>{t("upload.settings")}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="max-h-[65vh] overflow-y-auto">
               <UploadSettingsPanel
                 value={value}
                 onChange={onChange}
@@ -40,15 +41,15 @@ export function UploadSettingsDrawer({ value, onChange, channels, expiryOptions,
                 expiryOptions={expiryOptions}
                 dirSuggestions={dirSuggestions}
               />
-            </Drawer.Body>
-            <Drawer.Footer>
+            </Modal.Body>
+            <Modal.Footer>
               <Button slot="close" variant="primary">
-                完成
+                {t("common.done")}
               </Button>
-            </Drawer.Footer>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </Drawer>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

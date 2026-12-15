@@ -52,10 +52,10 @@ export function ChannelSection({
       actions={<ChannelEditorButton type={type} onCreate={addChannel} onUpdate={updateChannel} />}
     >
       {data.channels.length === 0 && (
-        <p className="text-sm text-muted">暂无渠道，点击右上角「添加渠道」新建。</p>
+        <p className="text-sm text-muted lg:col-span-2">暂无渠道，点击右上角「添加渠道」新建。</p>
       )}
       {data.channels.map((c) => (
-        <div key={c.name} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+        <div key={c.name} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 lg:col-span-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-medium">{c.name}</p>
@@ -91,14 +91,16 @@ export function ChannelSection({
           </Button>
         </div>
       ))}
-      <div className="border-t border-border pt-3">
-        <LabeledSwitch
-          label="负载均衡"
-          description="开启后在该类型的多个渠道间随机分摊上传"
-          isSelected={data.loadBalance?.enabled === true}
-          onChange={(v) => onChange({ ...data, loadBalance: { enabled: v } })}
-        />
-      </div>
+      {(data.channels.length >= 2 || data.loadBalance?.enabled === true) && (
+        <div className="border-t border-border pt-3 lg:col-span-2">
+          <LabeledSwitch
+            label="负载均衡"
+            description="开启后在该类型的多个渠道间随机分摊上传"
+            isSelected={data.loadBalance?.enabled === true}
+            onChange={(v) => onChange({ ...data, loadBalance: { enabled: v } })}
+          />
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={pendingDelete !== null}

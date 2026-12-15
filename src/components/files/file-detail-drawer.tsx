@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Chip, Drawer, Input, Label, ListBox, Select, Tabs, TextField, toast, useOverlayState } from "@heroui/react";
+import { Button, Chip, Input, Label, ListBox, Modal, Select, Tabs, TextField, toast, useOverlayState } from "@heroui/react";
 import { Copy, Download, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FileItem } from "@/types/api";
@@ -18,7 +18,7 @@ interface Props {
   onChanged: () => void;
 }
 
-/** 文件详情抽屉：预览、元数据、链接与快捷操作 */
+/** 文件详情弹窗：预览、元数据、链接与快捷操作（居中展示，替代侧边抽屉） */
 export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props) {
   const state = useOverlayState();
   const [renaming, setRenaming] = useState(false);
@@ -136,14 +136,14 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
 
   return (
     <>
-      <Drawer.Backdrop {...overlay.props}>
-        <Drawer.Content placement="right" className="w-full max-w-md">
-          <Drawer.Dialog>
-            <Drawer.CloseTrigger onPress={closeDrawer} />
-            <Drawer.Header>
-              <Drawer.Heading className="truncate pr-8">{m.FileName ?? item.name}</Drawer.Heading>
-            </Drawer.Header>
-            <Drawer.Body className="flex flex-col gap-5">
+      <Modal.Backdrop {...overlay.props}>
+        <Modal.Container size="lg">
+          <Modal.Dialog className="sm:max-w-2xl">
+            <Modal.CloseTrigger onPress={closeDrawer} />
+            <Modal.Header>
+              <Modal.Heading className="truncate pr-8">{m.FileName ?? item.name}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto">
               <div className="flex items-center justify-center overflow-hidden rounded-xl bg-surface-secondary">
                 <FileThumb id={item.name} meta={m} className="max-h-64 w-full object-contain" />
               </div>
@@ -316,10 +316,10 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
                   </Button>
                 </div>
               )}
-            </Drawer.Body>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
 
       <ConfirmDialog
         isOpen={confirmDelete}

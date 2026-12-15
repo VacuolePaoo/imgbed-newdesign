@@ -2,7 +2,7 @@
 
 import { Button, Card, Switch } from "@heroui/react";
 
-/** 设置分区卡片：标题 + 描述 + 内容 */
+/** 设置分区：HeroUI Card 承载，宽屏下两列排布避免长表单把每行拉满 */
 export function SettingsSection({
   title,
   description,
@@ -15,7 +15,7 @@ export function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="rounded-xl">
+    <Card>
       <Card.Header className="flex-row flex-wrap items-start justify-between gap-2 text-left">
         <div className="min-w-0">
           <Card.Title className="text-base">{title}</Card.Title>
@@ -23,7 +23,7 @@ export function SettingsSection({
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </Card.Header>
-      <Card.Content className="flex flex-col gap-4">{children}</Card.Content>
+      <Card.Content className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2">{children}</Card.Content>
     </Card>
   );
 }
@@ -48,7 +48,7 @@ export function LabeledSwitch({
         <p className="text-sm">{label}</p>
         {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}
       </div>
-      <Switch isSelected={isSelected} onChange={onChange} isDisabled={isDisabled}>
+      <Switch isSelected={isSelected} onChange={onChange} isDisabled={isDisabled} aria-label={label}>
         <Switch.Content>
           <Switch.Control>
             <Switch.Thumb />
@@ -59,23 +59,28 @@ export function LabeledSwitch({
   );
 }
 
-/** 底部粘性保存栏 */
+/** 底部粘性保存栏：明确显示是否有未保存修改 */
 export function SaveBar({
   onSave,
   saving,
   label = "保存设置",
+  dirty,
 }: {
   onSave: () => void;
   saving: boolean;
   label?: string;
+  dirty?: boolean;
 }) {
+  const clean = dirty === false;
   return (
     <div className="sticky bottom-4 z-10 mt-6 flex justify-end">
-      <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-surface">
-        <Button variant="primary" isPending={saving} onPress={onSave}>
+      <Card className="flex-row items-center gap-3 px-3 py-2 shadow-overlay">
+        {dirty === true && <span className="text-xs text-warning">有未保存的修改</span>}
+        {clean && <span className="text-xs text-muted">已是最新</span>}
+        <Button variant="primary" size="sm" isPending={saving} isDisabled={clean} onPress={onSave}>
           {label}
         </Button>
-      </div>
+      </Card>
     </div>
   );
 }
