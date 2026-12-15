@@ -81,7 +81,7 @@ export function BrowserToolbar(props: Props) {
         <SearchField aria-label="搜索文件" value={search} onChange={onSearch} className="w-full max-w-xs">
           <SearchField.Group>
             <SearchField.SearchIcon />
-            <SearchField.Input placeholder="搜索文件名，#标签 或 -#排除标签" />
+            <SearchField.Input placeholder="搜索" />
             <SearchField.ClearButton />
           </SearchField.Group>
         </SearchField>

@@ -44,10 +44,10 @@ export function UploadRulesSections({
 }) {
   return (
     <>
-      <SettingsSection title="文件有效期" description="控制上传文件的默认有效期与可选项">
+      <SettingsSection title="文件有效期">
         <LabeledSwitch
           label="启用有效期"
-          description="开启后新上传的文件将按选项自动过期"
+         
           isSelected={fileExpiry.enabled}
           onChange={(v) => onExpiryChange({ ...fileExpiry, enabled: v })}
         />
@@ -85,7 +85,7 @@ export function UploadRulesSections({
             </Select>
             <LabeledSwitch
               label="允许用户自定义"
-              description="用户上传时可自行输入符合格式的有效期"
+             
               isSelected={fileExpiry.allowCustom}
               onChange={(v) => onExpiryChange({ ...fileExpiry, allowCustom: v })}
             />
@@ -93,7 +93,7 @@ export function UploadRulesSections({
         )}
       </SettingsSection>
 
-      <SettingsSection title="上传格式限制" description="限制允许上传的文件扩展名">
+      <SettingsSection title="上传格式限制">
         <LabeledSwitch
           label="启用格式限制"
           isSelected={fileFormat.enabled}
@@ -129,7 +129,6 @@ export function UploadRulesSections({
                 quickAdd={EXT_PRESETS}
                 addLabel="添加"
               />
-              <Description>最多 200 项；白名单模式下需至少一项</Description>
             </div>
           </>
         )}
@@ -177,7 +176,7 @@ function ExpiryCleanupSection() {
   }
 
   return (
-    <SettingsSection title="到期清理" description="删除已过期的文件并释放索引">
+    <SettingsSection title="到期清理">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm">
           已到期待清理：<span className="font-medium">{pending === null ? "-" : `${pending} 个`}</span>

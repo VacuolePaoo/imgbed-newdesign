@@ -110,7 +110,7 @@ export function SecuritySettingsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SettingsSection title="用户认证" description="设置普通用户上传时需要的认证码">
+      <SettingsSection title="用户认证">
         <TextField
           value={auth.user.authCode}
           onChange={(v) => setConfig({ ...config, auth: { ...auth, user: { ...auth.user, authCode: v } } })}
@@ -122,7 +122,7 @@ export function SecuritySettingsTab() {
         <ClearPasswordCheckbox checked={clearUser} onChange={setClearUser} hasPassword={!!auth.user._hasPassword} />
       </SettingsSection>
 
-      <SettingsSection title="管理员认证" description="管理后台的登录凭据">
+      <SettingsSection title="管理员认证">
         <TextField
           value={auth.admin.adminUsername}
           onChange={(v) => setConfig({ ...config, auth: { ...auth, admin: { ...auth.admin, adminUsername: v } } })}
@@ -141,11 +141,11 @@ export function SecuritySettingsTab() {
         <ClearPasswordCheckbox checked={clearAdmin} onChange={setClearAdmin} hasPassword={!!auth.admin._hasPassword} />
       </SettingsSection>
 
-      <SettingsSection title="API Token 管理" description="管理用于外部调用接口的访问令牌">
+      <SettingsSection title="API Token 管理">
         <TokenManager />
       </SettingsSection>
 
-      <SettingsSection title="图片审查" description="上传图片时进行内容审核">
+      <SettingsSection title="图片审查">
         <LabeledSwitch
           label="启用图片审查"
           isSelected={upload.moderate.enabled}
@@ -187,7 +187,7 @@ export function SecuritySettingsTab() {
         )}
       </SettingsSection>
 
-      <SettingsSection title="IP 属地查询" description="上传时记录访问者的 IP 归属地">
+      <SettingsSection title="IP 属地查询">
         <LabeledSwitch
           label="启用 IP 属地查询"
           isSelected={upload.ipQuery.enabled}
@@ -212,7 +212,6 @@ export function SecuritySettingsTab() {
             keyPlaceholder="参数名"
             valuePlaceholder='参数值，如 {ip}'
           />
-          <Description>可用占位符 {"{ip}"} 表示访问者的 IP 地址</Description>
         </div>
         <StringListEditor
           title="响应字段"
@@ -224,21 +223,20 @@ export function SecuritySettingsTab() {
         />
       </SettingsSection>
 
-      <SettingsSection title="访问管理" description="域名白名单、图片转换与会话策略">
+      <SettingsSection title="访问管理">
         <TextField value={access.allowedDomains} onChange={(v) => setConfig({ ...config, access: { ...access, allowedDomains: v } })}>
           <Label>允许的域名</Label>
           <Input placeholder="img.example.com,cdn.example.com" />
-          <Description>多个域名用英文逗号分隔，留空不限制</Description>
         </TextField>
         <LabeledSwitch
           label="白名单模式"
-          description="开启后仅允许列表内域名访问，否则列表作为黑名单"
+         
           isSelected={access.whiteListMode}
           onChange={(v) => setConfig({ ...config, access: { ...access, whiteListMode: v } })}
         />
         <LabeledSwitch
           label="启用图片转换"
-          description="允许通过 URL 参数对图片进行缩放"
+         
           isSelected={access.imageTransformEnabled}
           onChange={(v) => setConfig({ ...config, access: { ...access, imageTransformEnabled: v } })}
         />
@@ -250,12 +248,11 @@ export function SecuritySettingsTab() {
             <Label>允许的转换尺寸</Label>
             <Input placeholder="autox300,300xauto,200x200"
             />
-            <Description>逗号分隔的 宽x高清单，尺寸为 auto 或 1-4096</Description>
           </TextField>
         )}
         <LabeledSwitch
           label="安全会话"
-          description="仅通过 HTTPS 传输会话 Cookie"
+         
           isSelected={access.sessionSecure}
           onChange={(v) => setConfig({ ...config, access: { ...access, sessionSecure: v } })}
         />
@@ -349,7 +346,6 @@ function StringListEditor({
           </Button>
         </div>
       </div>
-      <Description>填写响应 JSON 中表示属地的字段路径，每行一个</Description>
     </div>
   );
 }

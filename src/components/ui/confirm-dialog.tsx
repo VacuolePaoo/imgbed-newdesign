@@ -6,7 +6,7 @@ interface ConfirmDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description: React.ReactNode;
+  description?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: "danger" | "accent" | "warning" | "success";
@@ -45,9 +45,11 @@ export function ConfirmDialog({
             <AlertDialog.Icon status={tone} />
             <AlertDialog.Heading>{title}</AlertDialog.Heading>
           </AlertDialog.Header>
-          <AlertDialog.Body>
-            <div className="text-sm text-muted">{description}</div>
-          </AlertDialog.Body>
+          {description && (
+            <AlertDialog.Body>
+              <div className="text-sm text-muted">{description}</div>
+            </AlertDialog.Body>
+          )}
           <AlertDialog.Footer>
             <Button variant="tertiary" isDisabled={isPending} onPress={() => onOpenChange(false)}>
               {cancelLabel}

@@ -6,6 +6,7 @@ import { Button, Dropdown, Tooltip } from "@heroui/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import {
+  Aperture,
   Check,
   CloudUpload,
   Files,
@@ -31,15 +32,7 @@ const NAV = [
   { href: "/settings", labelKey: "nav.settings", match: (p: string) => p.startsWith("/settings"), adminOnly: true },
 ];
 
-/** 站点未配置 Logo / 图标时的默认品牌标（取景器形状，而非字母占位） */
-function BrandMark() {
-  return (
-    <svg viewBox="0 0 28 28" className="size-7 shrink-0 text-accent" aria-hidden fill="none">
-      <path d="M7 11V8.5A1.5 1.5 0 0 1 8.5 7H11M17 7h2.5A1.5 1.5 0 0 1 21 8.5V11M21 17v2.5a1.5 1.5 0 0 1-1.5 1.5H17M11 21H8.5A1.5 1.5 0 0 1 7 19.5V17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <circle cx="14" cy="14" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-    </svg>
-  );
-}
+
 
 const THEMES = [
   { id: "light", labelKey: "theme.light", icon: Sun },
@@ -93,7 +86,7 @@ export function SiteHeader() {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logo} alt="" className="size-7 shrink-0 rounded-lg object-contain" />
       ) : (
-        <BrandMark />
+        <Aperture className="size-6 shrink-0 text-accent" strokeWidth={1.8} />
       )}
       <span className="truncate text-sm font-semibold tracking-tight">{ownerName}</span>
     </>
@@ -191,26 +184,6 @@ export function SiteHeader() {
         </div>
       </div>
     </header>
-  );
-}
-
-export function SiteFooter() {
-  const { config, ownerName } = useSite();
-  const { t } = useI18n();
-  if (config?.disableFooter) return null;
-  const link = config?.footerLink || "https://github.com/MarSeventh/CloudFlare-ImgBed";
-  return (
-    <footer className="mt-auto border-t border-separator">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-muted">
-        <span>
-          © {new Date().getFullYear()} {ownerName}
-        </span>
-        <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground">
-          {t("footer.more")}
-          <span aria-hidden>↗</span>
-        </a>
-      </div>
-    </footer>
   );
 }
 

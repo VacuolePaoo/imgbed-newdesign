@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { FileItem, PublicListResult } from "@/types/api";
-import { SiteFooter, SiteHeader } from "@/components/shell";
+import { SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { Lightbox } from "@/components/browse/lightbox";
 import { PublicCard } from "@/components/browse/public-card";
@@ -158,9 +158,6 @@ export default function PublicBrowsePage() {
           <div className="flex flex-col items-center gap-2 py-20 text-center text-muted">
             <ImageOff className="size-7" strokeWidth={1.5} />
             <p className="text-sm">{error}</p>
-            <Link href="/" className="text-sm text-accent hover:underline">
-              返回上传页
-            </Link>
           </div>
         ) : !loading && items.length === 0 && data ? (
           <p className="py-20 text-center text-sm text-muted">{search || type !== "all" ? "没有符合条件的文件" : "这里还没有公开文件"}</p>
@@ -192,7 +189,6 @@ export default function PublicBrowsePage() {
           )}
         </div>
       </main>
-      <SiteFooter />
     </div>
   );
 }

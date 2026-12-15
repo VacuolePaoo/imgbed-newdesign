@@ -21,20 +21,6 @@ import { useSite } from "@/hooks/use-site";
 type ValueMap = Record<string, unknown>;
 
 /** 少数配置项的后台说明偏"配置语法"，前端换成更直白的指引 */
-const FRIENDLY_HINTS: Record<string, string> = {
-  bkInterval: "背景图切换间隔，单位毫秒：3000 即每 3 秒换一张",
-  uploadBkImg: "上传页背景：填 bing 使用必应每日壁纸，或填一组图片链接自动轮播",
-  loginBkImg: "访客登录页背景：填 bing 或一组图片链接",
-  adminLoginBkImg: "管理员登录页背景：留空则沿用访客登录页背景",
-  adminBkImg: "管理后台（文件、访客、设置）背景：填 bing 或一组图片链接",
-  logoUrl: "导航栏左上角的品牌图；不填时使用下方的「网站图标」",
-  siteIcon: "浏览器标签页图标，同时作为未设置 Logo 时的品牌图",
-  logoLink: "点击左上角 Logo 时打开的地址",
-  ownerName: "显示在导航栏、页脚与登录页的站点名称",
-  footerLink: "页脚右下角「项目主页」指向的地址",
-  bkOpacity: "0 到 1 之间的小数，1 为完全不透明",
-};
-
 function initValues(config: SettingsField[]): ValueMap {
   const map: ValueMap = {};
   for (const item of config) {
@@ -161,7 +147,6 @@ function FieldRow({
   refreshAnnouncement: boolean;
   onRefreshAnnouncement: (v: boolean) => void;
 }) {
-  const tooltip = FRIENDLY_HINTS[item.id] || (item.tooltip ? String(item.tooltip).replace(/<br\s*\/?>/g, " ") : undefined);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -169,7 +154,7 @@ function FieldRow({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-medium">{item.label}</p>
-            {tooltip && <p className="mt-0.5 text-xs text-muted">{tooltip}</p>}
+            
           </div>
           <Switch isSelected={!!value} onChange={onChange} isDisabled={!!item.fixed}>
             <Switch.Content>
@@ -222,19 +207,14 @@ function FieldRow({
               ))}
             </ListBox>
           </Select.Popover>
-          {tooltip && <Description>{tooltip}</Description>}
         </Select>
       ) : item.type === "textarea" ? (
         <TextField value={String(value ?? "")} onChange={(v) => onChange(v)} isDisabled={!!item.fixed}>
           <Label className="text-sm font-medium">{item.label}</Label>
           <TextArea rows={4} placeholder={item.placeholder} />
-          {tooltip && <Description>{tooltip}</Description>}
           {item.id === "announcement" && (
             <div className="mt-3 flex items-start justify-between gap-4 rounded-md border border-separator bg-surface-secondary/60 p-2.5">
-              <div>
-                <p className="text-sm">保存后让访客重新看到公告</p>
-                <p className="mt-0.5 text-xs text-muted">用于修改公告内容后提醒所有人查看；平时保持关闭即可</p>
-              </div>
+              <p className="text-sm">保存后重新展示公告</p>
               <Switch isSelected={refreshAnnouncement} onChange={onRefreshAnnouncement} aria-label="保存后让访客重新看到公告">
                 <Switch.Content>
                   <Switch.Control>
@@ -249,7 +229,6 @@ function FieldRow({
         <TextField value={String(value ?? "")} onChange={(v) => onChange(v)} isDisabled={!!item.fixed}>
           <Label className="text-sm font-medium">{item.label}</Label>
           <Input placeholder={item.placeholder} />
-          {tooltip && <Description>{tooltip}</Description>}
         </TextField>
       )}
     </div>

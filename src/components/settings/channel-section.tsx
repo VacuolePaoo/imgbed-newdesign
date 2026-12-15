@@ -48,7 +48,7 @@ export function ChannelSection({
   return (
     <SettingsSection
       title={label}
-      description={SECTION_HINTS[type]}
+     
       actions={<ChannelEditorButton type={type} onCreate={addChannel} onUpdate={updateChannel} />}
     >
       {data.channels.length === 0 && (
@@ -95,7 +95,7 @@ export function ChannelSection({
         <div className="border-t border-border pt-3 lg:col-span-2">
           <LabeledSwitch
             label="负载均衡"
-            description="开启后在该类型的多个渠道间随机分摊上传"
+           
             isSelected={data.loadBalance?.enabled === true}
             onChange={(v) => onChange({ ...data, loadBalance: { enabled: v } })}
           />
@@ -106,7 +106,7 @@ export function ChannelSection({
         isOpen={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         title={`删除渠道「${pendingDelete?.name || ""}」？`}
-        description="删除后该渠道的配置会从当前草稿移除，保存后不可恢复；已上传的文件不受影响。"
+       
         confirmLabel="删除渠道"
         onConfirm={() => {
           if (pendingDelete) removeChannel(pendingDelete);

@@ -2,7 +2,7 @@
 
 import { Card, Tabs, toast } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { PageHeader, SiteHeader } from "@/components/shell";
 import { AnnouncementModal } from "@/components/upload/announcement-modal";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { DropZone } from "@/components/upload/drop-zone";
@@ -148,18 +148,14 @@ export default function UploadPage() {
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pb-10 pt-14 sm:pt-20">
         <PageHeader
           title={ownerName}
-          description={t("upload.desc")}
           actions={
-            <>
-              {config?.fileExpiry?.enabled && <span className="text-xs text-muted">{t("upload.expirySupported")}</span>}
-              <UploadSettingsDrawer
+            <UploadSettingsDrawer
                 value={opts}
                 onChange={updateOpts}
                 channels={channels}
                 expiryOptions={expiryOptions}
-                dirSuggestions={config?.showDirectorySuggestions === false ? [] : dirSuggestions}
-              />
-            </>
+              dirSuggestions={config?.showDirectorySuggestions === false ? [] : dirSuggestions}
+            />
           }
         />
 
@@ -182,11 +178,7 @@ export default function UploadPage() {
 
             <Tabs.Panel id="fetch" className="pt-4">
               <Card>
-                <Card.Header className="text-left">
-                  <Card.Title className="text-sm font-medium">{t("upload.modeFetch")}</Card.Title>
-                  <Card.Description className="text-xs">{t("upload.fetchDesc")}</Card.Description>
-                </Card.Header>
-                <Card.Content>
+                <Card.Content className="pt-4">
                   <UrlFetchBar
                     onSubmit={async (url) => {
                       try {
@@ -225,7 +217,6 @@ export default function UploadPage() {
         </div>
         <AnnouncementModal />
       </main>
-      <SiteFooter />
     </div>
   );
 }

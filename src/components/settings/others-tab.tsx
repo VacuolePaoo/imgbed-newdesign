@@ -61,7 +61,7 @@ export function OthersSettingsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SettingsSection title="遥测" description="匿名上报使用统计，帮助改进项目">
+      <SettingsSection title="遥测">
         <LabeledSwitch
           label="启用遥测"
           isSelected={telemetry.enabled}
@@ -69,7 +69,7 @@ export function OthersSettingsTab() {
         />
       </SettingsSection>
 
-      <SettingsSection title="Cloudflare API" description="用于缓存清理等高级功能">
+      <SettingsSection title="Cloudflare API">
         <TextField
           value={cloudflareApiToken.CF_ZONE_ID}
           onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_ZONE_ID: v } })}
@@ -94,7 +94,7 @@ export function OthersSettingsTab() {
         </TextField>
       </SettingsSection>
 
-      <SettingsSection title="随机图 API" description="提供 /random 接口返回随机图片">
+      <SettingsSection title="随机图 API">
         <LabeledSwitch
           label="启用随机图 API"
           isSelected={randomImageAPI.enabled}
@@ -106,11 +106,10 @@ export function OthersSettingsTab() {
         >
           <Label>允许的目录</Label>
           <Input placeholder="wallpaper,photos" />
-          <Description>逗号分隔的目录列表，留空表示全站</Description>
         </TextField>
       </SettingsSection>
 
-      <SettingsSection title="公开浏览" description="无需登录即可浏览指定目录的文件">
+      <SettingsSection title="公开浏览">
         <LabeledSwitch
           label="启用公开浏览"
           isSelected={publicBrowse.enabled}
@@ -122,11 +121,10 @@ export function OthersSettingsTab() {
         >
           <Label>允许的目录</Label>
           <Input placeholder="wallpaper,photos,album" />
-          <Description>逗号分隔的目录列表，留空表示允许所有目录</Description>
         </TextField>
       </SettingsSection>
 
-      <SettingsSection title="WebDAV" description="通过 WebDAV 协议访问图床">
+      <SettingsSection title="WebDAV">
         <LabeledSwitch
           label="启用 WebDAV"
           isSelected={webDAV.enabled}

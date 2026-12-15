@@ -50,7 +50,7 @@ export function AIProviderEditor({ provider, trigger, onSubmit }: Props) {
             <Modal.Body className="flex flex-col gap-4">
               <TextField value={draft.id} onChange={(v) => setDraft({ ...draft, id: v.trim() })} isDisabled={isEdit}>
                 <Label>ID</Label>
-                <Input placeholder="如 openai（仅字母数字下划线短横线）" />
+                <Input placeholder="openai" />
               </TextField>
               <TextField value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })}>
                 <Label>名称</Label>
@@ -64,7 +64,7 @@ export function AIProviderEditor({ provider, trigger, onSubmit }: Props) {
                 <Label>API Key</Label>
                 <Input
                   type="password"
-                  placeholder={draft.credential.configured ? `已配置 ${draft.credential.maskedKey}，留空保持不变` : "sk-..."}
+                  placeholder={draft.credential.configured ? `已配置 ${draft.credential.maskedKey}` : "sk-..."}
                 />
               </TextField>
               {draft.credential.configured && (

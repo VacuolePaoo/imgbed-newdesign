@@ -87,7 +87,7 @@ export function FolderCard({ name, selected, onToggle, onOpen, onChanged, urlPre
         isOpen={confirming}
         onOpenChange={setConfirming}
         title={`删除文件夹 ${label}？`}
-        description="文件夹内的所有文件都会被递归删除，链接立即失效，操作不可撤销。"
+        description="递归删除文件夹内所有文件。"
         confirmLabel="删除文件夹"
         onConfirm={() => void remove()}
       />

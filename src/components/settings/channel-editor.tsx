@@ -89,7 +89,6 @@ export function ChannelEditorButton({
                   <TextField value={draft.name} onChange={(v) => set("name", v)} isDisabled={editing} isRequired>
                     <Label>渠道名称</Label>
                     <Input placeholder="唯一标识，如 my-tg-01" />
-                    {editing && <Description>渠道名称不可修改</Description>}
                   </TextField>
 
                   {type === "telegram" && (
@@ -230,7 +229,6 @@ export function ChannelEditorButton({
                       <TextField value={typeof draft.headers === "string" ? draft.headers : draft.headers ? JSON.stringify(draft.headers, null, 2) : ""} onChange={(v) => set("headers", v)}>
                         <Label>自定义请求头</Label>
                         <TextArea rows={4} placeholder='{"Authorization": "Basic ..."}' />
-                        <Description>JSON 格式，可留空</Description>
                       </TextField>
                       <Switch isSelected={draft.createDirectory !== false} onChange={(v) => set("createDirectory", v)}>
                         <Switch.Content>

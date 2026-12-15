@@ -326,7 +326,7 @@ export function FileDetailDrawer({ item, urlPrefix, onClose, onChanged }: Props)
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="删除这个文件？"
-        description={`将删除 ${m.FileName ?? item.name}，其链接会立即失效且无法恢复。`}
+        description={`删除 ${m.FileName ?? item.name}`}
         confirmLabel="删除文件"
         onConfirm={() => void doDelete()}
       />

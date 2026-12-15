@@ -68,7 +68,7 @@ export function AIModelEditor({ model, providers, trigger, onSubmit }: Props) {
               </Select>
               <TextField value={draft.model} onChange={(v) => setDraft({ ...draft, model: v.trim() })}>
                 <Label>模型名</Label>
-                <Input placeholder="provider 侧的真实模型 ID" />
+                <Input placeholder="gpt-4o-mini" />
               </TextField>
               <Select
                 aria-label="结构化输出"

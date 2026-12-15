@@ -89,17 +89,17 @@ export function AISettingsTab() {
     <div className="flex flex-col gap-4">
       <SettingsSection
         title="AI 能力"
-        description="开启后可对图片自动或手动打标；密钥由服务端加密保存，前端只显示掩码"
+       
       >
         <LabeledSwitch
           label="启用 AI 功能"
-          description="关闭后所有 AI 接口直接返回未启用"
+         
           isSelected={cfg.enabled}
           onChange={(v) => setCfg({ ...cfg, enabled: v })}
         />
         {cfg.canStoreCredentials === false && (
           <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-            服务端未配置 AI_CONFIG_SECRET（至少 32 字符），API Key 无法加密保存，请先在部署环境变量中补齐。
+            服务端未配置 AI_CONFIG_SECRET，API Key 无法保存。
           </div>
         )}
       </SettingsSection>
@@ -107,7 +107,7 @@ export function AISettingsTab() {
       <SettingsSection
         stacked
         title="Provider"
-        description="OpenAI 兼容接口，最多 8 个"
+       
         actions={
           <AIProviderEditor
             trigger={
@@ -156,7 +156,7 @@ export function AISettingsTab() {
       <SettingsSection
         stacked
         title="模型"
-        description="最多 16 个；图片打标需要勾选「支持图片输入」"
+       
         actions={
           <AIModelEditor
             providers={cfg.providers}
@@ -207,11 +207,11 @@ export function AISettingsTab() {
         ))}
       </SettingsSection>
 
-      <SettingsSection stacked title="图片打标" description="上传后自动或手动生成标签，结果写入文件标签">
+      <SettingsSection stacked title="图片打标">
         <LabeledSwitch label="启用图片打标" isSelected={tags.enabled} onChange={(v) => setCfg({ ...cfg, capabilities: { "image.tags": { ...tags, enabled: v } } })} />
         <LabeledSwitch
           label="上传后自动打标"
-          description="新上传的图片自动调用所选模型生成标签"
+         
           isSelected={tags.autoTagOnUpload}
           onChange={(v) => setCfg({ ...cfg, capabilities: { "image.tags": { ...tags, autoTagOnUpload: v } } })}
         />
@@ -271,7 +271,7 @@ export function AISettingsTab() {
             setCfg({ ...cfg, promptOverrides: { ...cfg.promptOverrides, "image.tags": { template: v } } })
           }
         >
-          <Label>自定义提示词（留空使用默认）</Label>
+          <Label>自定义提示词</Label>
           <TextArea rows={6} placeholder={defaultPrompt.slice(0, 200)} />
         </TextField>
         <div className="flex flex-wrap gap-2">
@@ -297,7 +297,7 @@ export function AISettingsTab() {
         </div>
       </SettingsSection>
 
-      <SettingsSection stacked title="执行参数" description="超时与并发，受平台限制约束">
+      <SettingsSection stacked title="执行参数">
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [

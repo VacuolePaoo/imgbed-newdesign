@@ -139,7 +139,7 @@ export function AITagPanel({ isOpen, onOpenChange, files, onApplied }: Props) {
             ) : enabled === false ? (
               <div className="flex flex-col items-center gap-3 py-10 text-center">
                 <Tags className="size-8 text-muted" />
-                <p className="text-sm text-muted">AI 打标未启用，请到「设置 → AI 设置」中配置 Provider、模型并开启</p>
+                <p className="text-sm text-muted">AI 打标未启用</p>
                 <Link href="/settings#ai" className="text-sm">
                   前往 AI 设置
                 </Link>

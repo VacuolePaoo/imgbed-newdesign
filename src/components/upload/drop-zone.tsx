@@ -86,7 +86,6 @@ export function DropZone({ onFiles, children, className, disabled }: DropZonePro
           <p className="mt-1 text-[15px] font-medium">
             {scanning ? t("upload.scanning") : active ? t("upload.dropActive") : t("upload.drop")}
           </p>
-          <p className="text-sm text-muted">{t("upload.dropHint")}</p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <Button size="sm" variant="primary" onPress={() => fileRef.current?.click()}>
               <ImagePlus className="size-4" />

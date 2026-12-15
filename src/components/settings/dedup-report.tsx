@@ -97,7 +97,7 @@ export function DedupReport({ report, onDeleted }: { report: DedupResult; onDele
             </AlertDialog.Header>
             <AlertDialog.Body>
               <p className="break-all font-mono text-xs">{pending?.id}</p>
-              <p className="mt-2">该操作会永久删除文件内容，不可恢复。</p>
+              <p className="mt-2">此操作不可恢复。</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button variant="tertiary" onPress={() => state.close()}>

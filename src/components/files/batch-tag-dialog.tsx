@@ -87,7 +87,7 @@ export function BatchTagDialog({ isOpen, onOpenChange, ids, onDone }: Props) {
             </Select>
             <TextField value={input} onChange={setInput}>
               <Label>标签（逗号或空格分隔）</Label>
-              <Input placeholder="如 风景, 海报" />
+              <Input placeholder="风景, 海报" />
             </TextField>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5">

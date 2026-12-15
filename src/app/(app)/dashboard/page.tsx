@@ -6,7 +6,7 @@ import type { Selection } from "@heroui/react";
 import { FolderX, RefreshCw, Upload } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { EmptyState, PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { EmptyState, PageHeader, SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { BatchBar } from "@/components/files/batch-bar";
 import { BatchMoveDialog } from "@/components/files/batch-move-dialog";
@@ -239,7 +239,7 @@ export default function DashboardPage() {
           <EmptyState
             icon={<FolderX className="size-6" />}
             title={browser.search ? "没有匹配的文件" : "这里还没有文件"}
-            description={browser.search ? "换个关键词试试，或用 #标签 搜索" : "上传第一个文件开始使用"}
+            
             action={
               !browser.search && (
                 <Link href="/" className={buttonVariants({ variant: "primary" })}>
@@ -355,12 +355,11 @@ export default function DashboardPage() {
           isOpen={singleDelete !== null}
           onOpenChange={(open) => !open && setSingleDelete(null)}
           title="删除这个文件？"
-          description={`将删除 ${singleDelete?.metadata.FileName ?? singleDelete?.name ?? ""}，链接会立即失效。`}
+          description={`删除 ${singleDelete?.metadata.FileName ?? singleDelete?.name ?? ""}`}
           confirmLabel="删除文件"
           onConfirm={() => void deleteSingle()}
         />
       </main>
-      <SiteFooter />
     </div>
   );
 }

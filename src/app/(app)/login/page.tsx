@@ -2,10 +2,9 @@
 
 import { Card } from "@heroui/react";
 import { ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { AdminLoginForm } from "@/components/auth/admin-login-form";
 import { UserLoginForm } from "@/components/auth/user-login-form";
-import { SiteFooter, SiteHeader } from "@/components/shell";
+import { SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { useSession } from "@/hooks/use-session";
 import { useSite } from "@/hooks/use-site";
@@ -49,15 +48,8 @@ export default function LoginPage() {
           </Card>
         )}
 
-        {!adminRequired && !userRequired && (
-          <p className="text-sm text-muted">当前未启用登录验证，可以直接使用全部公开功能。</p>
-        )}
 
-        <Link href="/" className="inline-flex items-center gap-1.5 self-start text-sm text-muted hover:text-foreground">
-          <span aria-hidden>←</span> 返回上传页
-        </Link>
       </main>
-      <SiteFooter />
     </div>
   );
 }

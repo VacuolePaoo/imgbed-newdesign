@@ -91,7 +91,7 @@ export function BatchMoveDialog({ ids, onDone }: Props) {
               </Select>
               <TextField value={custom} onChange={setCustom}>
                 <Label>自定义路径</Label>
-                <Input placeholder="填写后将优先生效，如 images/2026" />
+                <Input placeholder="images/2026" />
               </TextField>
             </Modal.Body>
             <Modal.Footer>

@@ -90,13 +90,12 @@ export function UploadSettingsPanel({ value, onChange, channels, expiryOptions, 
 
         <TextField value={value.uploadFolder} onChange={(v) => onChange({ uploadFolder: v })}>
           <Label>目标目录</Label>
-          <Input placeholder="留空为根目录，例如 images/2026" list="dir-suggestions" />
+          <Input placeholder="images/2026" list="dir-suggestions" />
           <datalist id="dir-suggestions">
             {dirSuggestions.map((d) => (
               <option key={d} value={d} />
             ))}
           </datalist>
-          <Description>支持多级目录，用 / 分隔；拖入文件夹时自动保留相对路径</Description>
         </TextField>
 
         {expiryOptions.length > 0 && (

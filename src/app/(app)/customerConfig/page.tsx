@@ -3,7 +3,7 @@
 import { Button, Card, Spinner, Switch, toast } from "@heroui/react";
 import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { EmptyState, PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { EmptyState, PageHeader, SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FileThumb } from "@/components/files/file-thumb";
@@ -133,7 +133,6 @@ export default function CustomerConfigPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <PageHeader
           title={t("visitors.title")}
-          description={t("visitors.desc")}
           actions={<span className="font-mono text-xs tabular-nums text-muted">{blocked.size > 0 ? `已禁止 ${blocked.size} 个 IP` : "暂无禁止的 IP"}</span>}
         />
 
@@ -142,7 +141,7 @@ export default function CustomerConfigPage() {
             <Spinner size="lg" />
           </div>
         ) : rows.length === 0 ? (
-          <EmptyState icon={<Users className="size-6" />} title="暂无上传记录" description="有用户上传后，这里会显示对应 IP 的统计" />
+          <EmptyState icon={<Users className="size-6" />} title="暂无上传记录" />
         ) : (
           <Card className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -241,12 +240,11 @@ export default function CustomerConfigPage() {
           isOpen={pendingBlock !== null}
           onOpenChange={(open) => !open && setPendingBlock(null)}
           title="禁止该 IP 上传？"
-          description={`${pendingBlock?.ip ?? ""} 将无法再上传文件，已上传的文件不受影响，可随时恢复。`}
+          description={`禁止 ${pendingBlock?.ip ?? ""} 上传`}
           confirmLabel="禁止上传"
           onConfirm={() => void confirmBlock()}
         />
       </main>
-      <SiteFooter />
     </div>
   );
 }

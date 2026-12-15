@@ -3,7 +3,7 @@
 import { Spinner, Tabs, type Key } from "@heroui/react";
 import { CloudUpload, Gauge, Globe, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { PageHeader, SiteFooter, SiteHeader } from "@/components/shell";
+import { PageHeader, SiteHeader } from "@/components/shell";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { useSite } from "@/hooks/use-site";
 import { AISettingsTab } from "@/components/settings/ai-tab";
@@ -86,7 +86,7 @@ export default function SettingsPage() {
       <SiteHeader />
       <BackgroundLayer value={config?.adminBkImg} interval={config?.bkInterval} opacity={config?.bkOpacity} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <PageHeader title={t("settings.title")} description={t("settings.desc")} />
+        <PageHeader title={t("settings.title")} />
 
         <Tabs
           orientation={vertical ? "vertical" : "horizontal"}
@@ -131,7 +131,6 @@ export default function SettingsPage() {
           </Tabs.Panel>
         </Tabs>
       </main>
-      <SiteFooter />
     </div>
   );
 }

@@ -86,7 +86,7 @@ export function ChannelStats({ info }: { info: SystemInfo }) {
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <SettingsSection title="渠道分布" description={`${entries.length} 个渠道`}>
+      <SettingsSection title="渠道分布">
         {entries.length === 0 && <p className="text-sm text-muted">暂无数据</p>}
         {entries.map(([name, count]) => (
           <div key={name} className="flex flex-col gap-1 lg:col-span-2">
@@ -103,7 +103,7 @@ export function ChannelStats({ info }: { info: SystemInfo }) {
         ))}
       </SettingsSection>
 
-      <SettingsSection title="文件访问状态" description="正常访问、白名单放行与被屏蔽的文件数量">
+      <SettingsSection title="文件访问状态">
         {typeEntries.length === 0 && <p className="text-sm text-muted">暂无数据</p>}
         {typeEntries.map(([type, count]) => (
           <div key={type} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 lg:col-span-2">
@@ -129,7 +129,7 @@ export function FileEdgeCards({ info }: { info: SystemInfo }) {
   ].filter((i) => i.file);
   if (!items.length) return null;
   return (
-    <SettingsSection title="文件时间线" description="最新与最早的文件">
+    <SettingsSection title="文件时间线">
       {items.map((it) => {
         // 索引返回 { id, metadata }，列表接口返回 { name, metadata }
         const fileId = it.file!.name || (it.file as unknown as { id?: string }).id || "";

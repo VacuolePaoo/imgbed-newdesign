@@ -78,7 +78,7 @@ export function TokenManager() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted">用于外部程序调用上传 / 管理接口</p>
+        
         <Button variant="secondary" size="sm" onPress={() => setCreating(true)}>
           <Plus className="size-4" />
           新建 Token
@@ -177,7 +177,7 @@ export function TokenManager() {
         isOpen={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         title={`删除 Token「${pendingDelete?.name || ""}」？`}
-        description="删除后使用该 Token 的外部程序会立即失去访问权限，操作不可撤销。"
+       
         confirmLabel="删除 Token"
         onConfirm={() => {
           if (pendingDelete) void remove(pendingDelete);
@@ -308,7 +308,6 @@ function TokenEditModal({
                     过期后自动删除
                   </Switch.Content>
                 </Switch>
-                <Description>过期时间：{expiresAt || "永不过期"}</Description>
               </div>
             </Modal.Body>
             <Modal.Footer>
@@ -337,7 +336,7 @@ function TokenRevealModal({ token, onClose }: { token: string; onClose: () => vo
               <Modal.Heading>Token 创建成功</Modal.Heading>
             </Modal.Header>
             <Modal.Body>
-              <p className="mb-2 text-sm font-medium text-warning">完整 Token 仅显示这一次，请立即复制保存。</p>
+              <p className="mb-2 text-sm font-medium text-warning">Token 仅显示一次</p>
               <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-3">
                 <code className="min-w-0 flex-1 break-all text-xs">{token}</code>
                 <Button

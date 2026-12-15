@@ -17,12 +17,12 @@ interface RunState {
   total: number;
 }
 
-const CARDS: { key: ActionKey; title: string; desc: string; icon: typeof RefreshCw }[] = [
-  { key: "rebuild", title: "重建索引", desc: "按最新记录重新生成文件索引，修复搜索与统计异常", icon: RefreshCw },
-  { key: "backup", title: "备份数据", desc: "导出全部文件记录与系统设置为 JSON 文件", icon: Download },
-  { key: "restore", title: "恢复数据", desc: "从备份 JSON 分批写回，恢复前请先备份当前数据", icon: Upload },
-  { key: "dedup", title: "重复文件扫描", desc: "按内容哈希找出重复副本，可逐个删除冗余文件", icon: Copy },
-  { key: "expiry", title: "清理过期文件", desc: "立即执行一次过期文件清理任务", icon: Clock },
+const CARDS: { key: ActionKey; title: string; icon: typeof RefreshCw }[] = [
+  { key: "rebuild", title: "重建索引", icon: RefreshCw },
+  { key: "backup", title: "备份数据", icon: Download },
+  { key: "restore", title: "恢复数据", icon: Upload },
+  { key: "dedup", title: "重复文件扫描", icon: Copy },
+  { key: "expiry", title: "清理过期文件", icon: Clock },
 ];
 
 /** 系统维护：索引 / 备份恢复 / 去重 / 过期清理 */
@@ -142,7 +142,7 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
   };
 
   return (
-    <SettingsSection stacked title="系统维护" description="索引、备份、去重与过期清理">
+    <SettingsSection stacked title="系统维护">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CARDS.map((card) => {
           const Icon = card.icon;
@@ -153,10 +153,7 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-secondary text-muted">
                   <Icon className="size-4" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{card.title}</p>
-                  <p className="mt-0.5 text-xs text-muted">{card.desc}</p>
-                </div>
+                <p className="min-w-0 pt-1.5 text-sm font-medium">{card.title}</p>
               </div>
               <div className="mt-auto">
                 {card.key === "rebuild" || card.key === "expiry" ? (
@@ -175,8 +172,8 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
                           <AlertDialog.Body>
                             <p>
                               {card.key === "rebuild"
-                                ? "重建期间索引会短暂不可用，搜索与统计结果可能不准确。文件本身不会受到影响。"
-                                : "将立即删除所有已超过有效期的文件，此操作不可撤销。"}
+                                ? "重建期间索引会短暂不可用。"
+                                : "将立即删除所有已过期文件。"}
                             </p>
                           </AlertDialog.Body>
                           <AlertDialog.Footer>
