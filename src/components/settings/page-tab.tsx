@@ -1,13 +1,11 @@
 "use client";
 
 import {
-  Description,
   Input,
   Label,
   ListBox,
   Select,
   Spinner,
-  Switch,
   TextArea,
   TextField,
   toast,
@@ -15,12 +13,12 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Channels, PageSettings, SettingsField } from "@/types/api";
-import { SaveBar, SettingsSection } from "./shared";
+import { ChannelOptionContent, ChannelSelectValue } from "./channel-icon";
+import { LabeledSwitch, SaveBar, SettingsSection } from "./shared";
 import { useSite } from "@/hooks/use-site";
 
 type ValueMap = Record<string, unknown>;
 
-/** 少数配置项的后台说明偏"配置语法"，前端换成更直白的指引 */
 function initValues(config: SettingsField[]): ValueMap {
   const map: ValueMap = {};
   for (const item of config) {
@@ -63,7 +61,10 @@ export function PageSettingsTab() {
     })();
   }, []);
 
-  const dirty = useMemo(() => !!config && (JSON.stringify(values) !== snapshot || refreshAnnouncement), [config, values, snapshot, refreshAnnouncement]);
+  const dirty = useMemo(
+    () => !!config && (JSON.stringify(values) !== snapshot || refreshAnnouncement),
+    [config, values, snapshot, refreshAnnouncement],
+  );
 
   const set = useCallback((id: string, v: unknown) => {
     setValues((prev) => ({ ...prev, [id]: v }));
@@ -105,26 +106,50 @@ export function PageSettingsTab() {
   }
 
   const channelType = String(values["defaultUploadChannel"] || "");
-  const channelList = (channels && (channels[channelType as keyof Channels] as { name: string }[])) || [];
+  const channelList =
+    (channels && (channels[channelType as keyof Channels] as { name: string }[])) || [];
 
   return (
     <div className="flex flex-col gap-6">
-      {[...groups.entries()].map(([name, items]) => (
-        <SettingsSection key={name} title={name}>
-          {items.map((item) => (
-            <FieldRow
-              key={item.id}
-              item={item}
-              value={values[item.id]}
-              onChange={(v) => set(item.id, v)}
-              channelList={channelList}
-              channelDisabled={!channelType || channelList.length === 0}
-              refreshAnnouncement={refreshAnnouncement}
-              onRefreshAnnouncement={setRefreshAnnouncement}
-            />
-          ))}
-        </SettingsSection>
-      ))}
+      {[...groups.entries()].map(([name, items]) => {
+        const booleanItems = items.filter((i) => i.type === "boolean");
+        const fieldItems = items.filter((i) => i.type !== "boolean");
+        return (
+          <SettingsSection key={name} stacked title={name}>
+            {booleanItems.length > 0 && (
+              <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
+                {booleanItems.map((item) => (
+                  <div key={item.id} className="px-3 py-2.5">
+                    <LabeledSwitch
+                      label={item.label}
+                      isSelected={!!values[item.id]}
+                      onChange={(v) => set(item.id, v)}
+                      isDisabled={!!item.fixed}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+            {fieldItems.length > 0 && (
+              <div className="grid grid-cols-1 gap-x-6 gap-y-4 lg:grid-cols-2">
+                {fieldItems.map((item) => (
+                  <FieldRow
+                    key={item.id}
+                    item={item}
+                    value={values[item.id]}
+                    onChange={(v) => set(item.id, v)}
+                    channelType={channelType}
+                    channelList={channelList}
+                    channelDisabled={!channelType || channelList.length === 0}
+                    refreshAnnouncement={refreshAnnouncement}
+                    onRefreshAnnouncement={setRefreshAnnouncement}
+                  />
+                ))}
+              </div>
+            )}
+          </SettingsSection>
+        );
+      })}
       <SaveBar onSave={() => void save()} saving={saving} dirty={dirty} />
     </div>
   );
@@ -134,6 +159,7 @@ function FieldRow({
   item,
   value,
   onChange,
+  channelType,
   channelList,
   channelDisabled,
   refreshAnnouncement,
@@ -142,95 +168,116 @@ function FieldRow({
   item: SettingsField;
   value: unknown;
   onChange: (v: unknown) => void;
+  channelType: string;
   channelList: { name: string }[];
   channelDisabled: boolean;
   refreshAnnouncement: boolean;
   onRefreshAnnouncement: (v: boolean) => void;
 }) {
+  const span = item.type === "textarea" ? "lg:col-span-2" : "";
 
-  return (
-    <div className="flex flex-col gap-1.5">
-      {item.type === "boolean" ? (
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium">{item.label}</p>
-            
-          </div>
-          <Switch isSelected={!!value} onChange={onChange} isDisabled={!!item.fixed}>
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-        </div>
-      ) : item.type === "select" ? (
+  if (item.type === "select") {
+    const isChannelSelect = item.id === "defaultUploadChannel";
+    const selected = value === "" || value === undefined ? undefined : String(value);
+    return (
+      <div className={`flex flex-col gap-1.5 ${span}`}>
         <Select
           aria-label={item.label}
-          selectedKey={value === "" || value === undefined ? undefined : String(value)}
+          selectedKey={selected}
           onSelectionChange={(k) => k && onChange(String(k))}
           placeholder="请选择"
           isDisabled={!!item.fixed}
         >
           <Label className="text-sm font-medium">{item.label}</Label>
           <Select.Trigger>
-            <Select.Value />
+            {isChannelSelect ? (
+              <ChannelSelectValue channel={selected} placeholder="请选择" />
+            ) : (
+              <Select.Value />
+            )}
           </Select.Trigger>
           <Select.Popover>
             <ListBox>
               {(item.options || []).map((opt) => (
-                <ListBox.Item key={String(opt.value)} id={String(opt.value)}>
-                  {opt.label}
+                <ListBox.Item
+                  key={String(opt.value)}
+                  id={String(opt.value)}
+                  textValue={opt.label}
+                >
+                  {isChannelSelect ? (
+                    <ChannelOptionContent channel={String(opt.value)}>
+                      {opt.label}
+                    </ChannelOptionContent>
+                  ) : (
+                    opt.label
+                  )}
                 </ListBox.Item>
               ))}
             </ListBox>
           </Select.Popover>
         </Select>
-      ) : item.type === "channelName" ? (
+      </div>
+    );
+  }
+
+  if (item.type === "channelName") {
+    const selected = value === "" || value === undefined ? undefined : String(value);
+    return (
+      <div className={`flex flex-col gap-1.5 ${span}`}>
         <Select
           aria-label={item.label}
-          selectedKey={value === "" || value === undefined ? undefined : String(value)}
+          selectedKey={selected}
           onSelectionChange={(k) => onChange(k ? String(k) : "")}
           placeholder={channelDisabled ? "请先选择渠道类型" : "请选择渠道"}
           isDisabled={channelDisabled}
         >
           <Label className="text-sm font-medium">{item.label}</Label>
           <Select.Trigger>
-            <Select.Value />
+            <ChannelSelectValue
+              channel={channelType}
+              placeholder={channelDisabled ? "请先选择渠道类型" : "请选择渠道"}
+            />
           </Select.Trigger>
           <Select.Popover>
             <ListBox>
               {channelList.map((c) => (
-                <ListBox.Item key={c.name} id={c.name}>
-                  {c.name}
+                <ListBox.Item key={c.name} id={c.name} textValue={c.name}>
+                  <ChannelOptionContent channel={channelType}>{c.name}</ChannelOptionContent>
                 </ListBox.Item>
               ))}
             </ListBox>
           </Select.Popover>
         </Select>
-      ) : item.type === "textarea" ? (
+      </div>
+    );
+  }
+
+  if (item.type === "textarea") {
+    return (
+      <div className={`flex flex-col gap-1.5 ${span}`}>
         <TextField value={String(value ?? "")} onChange={(v) => onChange(v)} isDisabled={!!item.fixed}>
           <Label className="text-sm font-medium">{item.label}</Label>
           <TextArea rows={4} placeholder={item.placeholder} />
-          {item.id === "announcement" && (
-            <div className="mt-3 flex items-start justify-between gap-4 rounded-md border border-separator bg-surface-secondary/60 p-2.5">
-              <p className="text-sm">保存后重新展示公告</p>
-              <Switch isSelected={refreshAnnouncement} onChange={onRefreshAnnouncement} aria-label="保存后让访客重新看到公告">
-                <Switch.Content>
-                  <Switch.Control>
-                    <Switch.Thumb />
-                  </Switch.Control>
-                </Switch.Content>
-              </Switch>
-            </div>
-          )}
         </TextField>
-      ) : (
-        <TextField value={String(value ?? "")} onChange={(v) => onChange(v)} isDisabled={!!item.fixed}>
-          <Label className="text-sm font-medium">{item.label}</Label>
-          <Input placeholder={item.placeholder} />
-        </TextField>
-      )}
+        {item.id === "announcement" && (
+          <div className="mt-1 rounded-lg border border-border px-3 py-2.5">
+            <LabeledSwitch
+              label="保存后重新展示公告"
+              isSelected={refreshAnnouncement}
+              onChange={onRefreshAnnouncement}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex flex-col gap-1.5 ${span}`}>
+      <TextField value={String(value ?? "")} onChange={(v) => onChange(v)} isDisabled={!!item.fixed}>
+        <Label className="text-sm font-medium">{item.label}</Label>
+        <Input placeholder={item.placeholder} />
+      </TextField>
     </div>
   );
 }

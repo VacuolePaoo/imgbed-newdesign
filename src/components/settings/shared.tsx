@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Card, Switch } from "@heroui/react";
+import { Settings2 } from "lucide-react";
 
 /** 设置分区：HeroUI Card 承载，宽屏下两列排布避免长表单把每行拉满 */
 export function SettingsSection({
@@ -10,7 +11,7 @@ export function SettingsSection({
   children,
   stacked = false,
 }: {
-  title: string;
+  title: React.ReactNode;
   description?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -31,6 +32,47 @@ export function SettingsSection({
   );
 }
 
+/** 单行开关卡片：左侧标题，右侧设置按钮（启用时显示）+ 开关 */
+export function SettingSwitchCard({
+  title,
+  isSelected,
+  onToggle,
+  onConfigure,
+  isDisabled,
+}: {
+  title: string;
+  isSelected: boolean;
+  onToggle: (v: boolean) => void;
+  onConfigure?: () => void;
+  isDisabled?: boolean;
+}) {
+  return (
+    <Card className="flex-row items-center justify-between gap-4 px-4 py-3">
+      <p className="min-w-0 truncate text-sm font-medium">{title}</p>
+      <div className="flex shrink-0 items-center gap-1">
+        {isSelected && onConfigure && (
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label={`配置${title}`}
+            onPress={onConfigure}
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        )}
+        <Switch isSelected={isSelected} onChange={onToggle} isDisabled={isDisabled} aria-label={title}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
+        </Switch>
+      </div>
+    </Card>
+  );
+}
+
 /** 带标签的开关行 */
 export function LabeledSwitch({
   label,
@@ -46,7 +88,7 @@ export function LabeledSwitch({
   isDisabled?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
         <p className="text-sm">{label}</p>
         {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}

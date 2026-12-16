@@ -1,9 +1,10 @@
 "use client";
 
-import { Description, Input, Label, ListBox, Select, Switch, TextField } from "@heroui/react";
+import { Input, Label, ListBox, Select, Switch, TextField } from "@heroui/react";
 import type { Channels } from "@/types/api";
 import type { UploadOptions } from "@/hooks/use-uploader";
 import { LINK_FORMATS } from "@/lib/links";
+import { ChannelOptionContent, ChannelSelectValue } from "@/components/settings/channel-icon";
 
 interface Props {
   value: UploadOptions;
@@ -52,13 +53,19 @@ export function UploadSettingsPanel({ value, onChange, channels, expiryOptions, 
         >
           <Label>上传渠道</Label>
           <Select.Trigger>
-            <Select.Value />
+            <ChannelSelectValue channel={value.uploadChannel} placeholder="使用默认渠道" />
           </Select.Trigger>
           <Select.Popover>
             <ListBox>
               {(allChannels.length ? allChannels : [{ id: "__default", label: "默认渠道" }]).map((c) => (
-                <ListBox.Item key={c.id} id={c.id}>
-                  {c.label}
+                <ListBox.Item key={c.id} id={c.id} textValue={c.label}>
+                  {c.id === "__default" ? (
+                    c.label
+                  ) : (
+                    <ChannelOptionContent channel={c.id.split(":")[0]}>
+                      {c.label}
+                    </ChannelOptionContent>
+                  )}
                 </ListBox.Item>
               ))}
             </ListBox>

@@ -2,12 +2,12 @@
 
 import { Card, Tabs, toast } from "@heroui/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CloudUpload } from "lucide-react";
 import { PageHeader, SiteHeader } from "@/components/shell";
 import { AnnouncementModal } from "@/components/upload/announcement-modal";
 import { BackgroundLayer } from "@/components/upload/background-layer";
 import { DropZone } from "@/components/upload/drop-zone";
 import { ExternalLinks } from "@/components/upload/external-links";
-import { UploadHistory } from "@/components/upload/upload-history";
 import { UploadQueue } from "@/components/upload/upload-queue";
 import { UploadSettingsDrawer } from "@/components/upload/upload-settings-drawer";
 import { UrlFetchBar } from "@/components/upload/url-fetch-bar";
@@ -23,7 +23,7 @@ import { useSession } from "@/hooks/use-session";
 import { useSite } from "@/hooks/use-site";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/api";
-import { filesToUploadEntries, type UploadEntryFile } from "@/lib/directory";
+import { collectFilesFromDataTransferItems, filesToUploadEntries, type UploadEntryFile } from "@/lib/directory";
 import type { Channels } from "@/types/api";
 
 type Mode = "files" | "fetch" | "external";
@@ -37,6 +37,8 @@ export default function UploadPage() {
   const [opts, setOpts] = useState<UploadOptions>(loadUploadOptions);
   const [mode, setMode] = useState<Mode>("files");
   const [dragOver, setDragOver] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const dragDepth = useRef(0);
   const uploader = useUploader(config?.urlPrefix as string | undefined);
   const hydrated = useRef(false);
   const touched = useRef(false);
@@ -116,24 +118,67 @@ export default function UploadPage() {
     return () => window.removeEventListener("paste", onPaste);
   }, [addFiles, uploader, opts, mode, t]);
 
-  // 全窗口拖放监听（拖入文件时切回本地文件模式并高亮）
+  // 全窗口拖放：任意位置都能放下文件，拖入时显示全屏遮罩
   useEffect(() => {
-    const over = (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes("Files")) {
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes("Files");
+    const onDragEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current += 1;
+      setDragOver(true);
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      if (dragDepth.current === 0) {
+        dragDepth.current = 1;
         setDragOver(true);
-        setMode("files");
       }
     };
-    const leave = () => setDragOver(false);
-    window.addEventListener("dragenter", over);
-    window.addEventListener("dragleave", leave);
-    window.addEventListener("drop", leave);
-    return () => {
-      window.removeEventListener("dragenter", over);
-      window.removeEventListener("dragleave", leave);
-      window.removeEventListener("drop", leave);
+    const onDragLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      if (e.relatedTarget === null) {
+        dragDepth.current = 0;
+        setDragOver(false);
+        return;
+      }
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragOver(false);
     };
-  }, []);
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      dragDepth.current = 0;
+      setDragOver(false);
+      const items = e.dataTransfer?.items;
+      if (!items) return;
+      setScanning(true);
+      void collectFilesFromDataTransferItems(items)
+        .then((entries) => {
+          if (!entries.length) return;
+          setMode("files");
+          addFiles(entries);
+        })
+        .finally(() => setScanning(false));
+    };
+    const onDragEnd = () => {
+      dragDepth.current = 0;
+      setDragOver(false);
+    };
+    window.addEventListener("dragenter", onDragEnter);
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("dragend", onDragEnd);
+    return () => {
+      window.removeEventListener("dragenter", onDragEnter);
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragend", onDragEnd);
+    };
+  }, [addFiles]);
 
   const MODES: { id: Mode; label: string }[] = [
     { id: "files", label: t("upload.modeFiles") },
@@ -172,11 +217,11 @@ export default function UploadPage() {
               </Tabs.List>
             </Tabs.ListContainer>
 
-            <Tabs.Panel id="files" className="pt-4">
-              <DropZone onFiles={addFiles} className={dragOver ? "py-14 ring-2 ring-accent" : "py-14"} />
+            <Tabs.Panel id="files" className="px-0 pt-4">
+              <DropZone onFiles={addFiles} className="py-14" />
             </Tabs.Panel>
 
-            <Tabs.Panel id="fetch" className="pt-4">
+            <Tabs.Panel id="fetch" className="px-0 pt-4">
               <Card>
                 <Card.Content className="pt-4">
                   <UrlFetchBar
@@ -194,7 +239,7 @@ export default function UploadPage() {
               </Card>
             </Tabs.Panel>
 
-            <Tabs.Panel id="external" className="pt-4">
+            <Tabs.Panel id="external" className="px-0 pt-4">
               <ExternalLinks
                 onAdd={(urls) => {
                   uploader.addExternalUrls(urls);
@@ -213,10 +258,19 @@ export default function UploadPage() {
             onClearDone={uploader.clearDone}
             onCopied={() => toast.success(t("upload.copiedAll"))}
           />
-          <UploadHistory history={uploader.history} onClear={uploader.clearHistory} onCopy={(text) => void navigator.clipboard.writeText(text)} />
         </div>
         <AnnouncementModal />
       </main>
+      {(dragOver || scanning) && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-3">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-accent text-center">
+            <CloudUpload className="size-10 text-accent" strokeWidth={1.6} />
+            <p className="text-base font-medium">
+              {scanning ? t("upload.scanning") : t("upload.dropActive")}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

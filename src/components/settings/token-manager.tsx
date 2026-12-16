@@ -3,7 +3,6 @@
 import {
   Button,
   Chip,
-  Description,
   Input,
   Label,
   ListBox,
@@ -86,7 +85,7 @@ export function TokenManager() {
       </div>
 
       <Card>
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[680px] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-muted">
               <th className="px-3 py-2 font-medium">名称</th>
@@ -201,7 +200,7 @@ function ExpiredChip({ expiresAt }: { expiresAt: string | null }) {
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-x-auto rounded-xl border border-border">{children}</div>;
+  return <div className="w-full overflow-x-auto rounded-xl border border-border">{children}</div>;
 }
 
 function TokenEditModal({
@@ -278,9 +277,9 @@ function TokenEditModal({
                     <NumberField value={expireValue} onChange={(v) => setExpireValue(Number(v) || 0)} minValue={1}>
                       <Label>有效期</Label>
                       <NumberField.Group>
+                        <NumberField.DecrementButton />
                         <NumberField.Input />
                         <NumberField.IncrementButton />
-                        <NumberField.DecrementButton />
                       </NumberField.Group>
                     </NumberField>
                     <Select aria-label="时间单位" selectedKey={expireUnit} onSelectionChange={(k) => k && setExpireUnit(String(k))}>

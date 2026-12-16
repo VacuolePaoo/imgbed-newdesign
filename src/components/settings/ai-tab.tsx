@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Chip, Input, Label, ListBox, Select, Spinner, TextArea, TextField, toast } from "@heroui/react";
-import { Plus, Trash2, Zap } from "lucide-react";
+import { Plus, Trash2, TriangleAlert, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { AIModel, AIProvider, AISettings } from "@/types/api";
@@ -87,19 +87,16 @@ export function AISettingsTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsSection
-        title="AI 能力"
-       
-      >
+      <SettingsSection stacked title="AI 能力">
         <LabeledSwitch
           label="启用 AI 功能"
-         
           isSelected={cfg.enabled}
           onChange={(v) => setCfg({ ...cfg, enabled: v })}
         />
         {cfg.canStoreCredentials === false && (
-          <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
-            服务端未配置 AI_CONFIG_SECRET，API Key 无法保存。
+          <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            <span>服务端未配置 AI_CONFIG_SECRET，API Key 无法保存。</span>
           </div>
         )}
       </SettingsSection>
@@ -119,7 +116,7 @@ export function AISettingsTab() {
           />
         }
       >
-        {cfg.providers.length === 0 && <p className="text-sm text-muted">还没有 Provider，先添加一个再配置模型。</p>}
+        {cfg.providers.length === 0 && <p className="text-sm text-muted">暂无 Provider</p>}
         {cfg.providers.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2.5">
             <div className="min-w-0 flex-1">
@@ -169,7 +166,7 @@ export function AISettingsTab() {
           />
         }
       >
-        {cfg.models.length === 0 && <p className="text-sm text-muted">还没有模型。</p>}
+        {cfg.models.length === 0 && <p className="text-sm text-muted">暂无模型</p>}
         {cfg.models.map((m) => (
           <div key={m.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-2.5">
             <div className="min-w-0 flex-1">

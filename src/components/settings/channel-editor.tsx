@@ -1,10 +1,12 @@
 "use client";
 
-import { Button, Description, Input, Label, Modal, Switch, TextArea, TextField, useOverlayState } from "@heroui/react";
-import { Copy, Plus } from "lucide-react";
+import { Button, Input, Label, Modal, Switch, TextArea, TextField, useOverlayState } from "@heroui/react";
+import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import type { ChannelType } from "@/types/api";
 import type { UploadChannel } from "./types";
+import { ChannelIcon } from "./channel-icon";
+import { SecretField } from "./secret-field";
 
 const CHANNEL_LABELS: Record<string, string> = {
   telegram: "Telegram",
@@ -73,7 +75,7 @@ export function ChannelEditorButton({
   return (
     <>
       <Button variant={editing ? "ghost" : "secondary"} size="sm" aria-label={editing ? "编辑渠道" : "添加渠道"} onPress={open}>
-        {editing ? <Copy className="size-3.5" /> : <Plus className="size-4" />}
+        {editing ? <Pencil className="size-3.5" /> : <Plus className="size-4" />}
         {editing ? "编辑" : "添加渠道"}
       </Button>
       <Modal state={state}>
@@ -82,7 +84,10 @@ export function ChannelEditorButton({
             <Modal.Dialog>
               <Modal.CloseTrigger />
               <Modal.Header>
-                <Modal.Heading>{`${editing ? "编辑" : "添加"}${label}渠道`}</Modal.Heading>
+                <Modal.Heading className="flex items-center gap-2">
+                  <ChannelIcon channel={type} className="size-5" />
+                  {`${editing ? "编辑" : "添加"}${label}渠道`}
+                </Modal.Heading>
               </Modal.Header>
               <Modal.Body>
                 <div className="flex flex-col gap-4">
@@ -93,10 +98,12 @@ export function ChannelEditorButton({
 
                   {type === "telegram" && (
                     <>
-                      <TextField value={draft.botToken || ""} onChange={(v) => set("botToken", v)} type="password">
-                        <Label>Bot Token</Label>
-                        <Input placeholder="123456:ABC-DEF..." />
-                      </TextField>
+                      <SecretField
+                        label="Bot Token"
+                        value={draft.botToken || ""}
+                        onChange={(v) => set("botToken", v)}
+                        placeholder="123456:ABC-DEF..."
+                      />
                       <TextField value={draft.chatId || ""} onChange={(v) => set("chatId", v)}>
                         <Label>Chat ID</Label>
                         <Input placeholder="-100xxxxxx" />
@@ -111,7 +118,7 @@ export function ChannelEditorButton({
                   {type === "cfr2" && (
                     <>
                       <p className="rounded-lg bg-surface p-3 text-xs text-muted">
-                        R2 渠道的 Access Key、Secret 与 Bucket 通过部署时的环境变量配置，这里仅需设置公开访问域名。
+                        Access Key、Secret 与 Bucket 通过环境变量配置。
                       </p>
                       <TextField value={draft.publicUrl || ""} onChange={(v) => set("publicUrl", v)}>
                         <Label>公开访问域名</Label>
@@ -138,10 +145,7 @@ export function ChannelEditorButton({
                         <Label>Access Key ID</Label>
                         <Input />
                       </TextField>
-                      <TextField value={draft.secretAccessKey || ""} onChange={(v) => set("secretAccessKey", v)} type="password">
-                        <Label>Secret Access Key</Label>
-                        <Input />
-                      </TextField>
+                      <SecretField label="Secret Access Key" value={draft.secretAccessKey || ""} onChange={(v) => set("secretAccessKey", v)} />
                       <TextField value={draft.cdnDomain || ""} onChange={(v) => set("cdnDomain", v)}>
                         <Label>CDN 域名</Label>
                         <Input placeholder="https://cdn.example.com（可选）" />
@@ -164,10 +168,7 @@ export function ChannelEditorButton({
 
                   {type === "discord" && (
                     <>
-                      <TextField value={draft.botToken || ""} onChange={(v) => set("botToken", v)} type="password">
-                        <Label>Bot Token</Label>
-                        <Input />
-                      </TextField>
+                      <SecretField label="Bot Token" value={draft.botToken || ""} onChange={(v) => set("botToken", v)} />
                       <TextField value={draft.channelId || ""} onChange={(v) => set("channelId", v)}>
                         <Label>Channel ID</Label>
                         <Input placeholder="123456789012345678" />
@@ -193,10 +194,7 @@ export function ChannelEditorButton({
                         <Label>仓库</Label>
                         <Input placeholder="username/repo-name" />
                       </TextField>
-                      <TextField value={draft.token || ""} onChange={(v) => set("token", v)} type="password">
-                        <Label>Access Token</Label>
-                        <Input placeholder="hf_xxxxxxxx" />
-                      </TextField>
+                      <SecretField label="Access Token" value={draft.token || ""} onChange={(v) => set("token", v)} placeholder="hf_xxxxxxxx" />
                       <Switch isSelected={!!draft.isPrivate} onChange={(v) => set("isPrivate", v)}>
                         <Switch.Content>
                           <Switch.Control>
@@ -218,10 +216,7 @@ export function ChannelEditorButton({
                         <Label>用户名</Label>
                         <Input />
                       </TextField>
-                      <TextField value={draft.password || ""} onChange={(v) => set("password", v)} type="password">
-                        <Label>密码</Label>
-                        <Input />
-                      </TextField>
+                      <SecretField label="密码" value={draft.password || ""} onChange={(v) => set("password", v)} />
                       <TextField value={draft.publicUrl || ""} onChange={(v) => set("publicUrl", v)}>
                         <Label>公开访问域名</Label>
                         <Input placeholder="https://cdn.example.com（可选）" />

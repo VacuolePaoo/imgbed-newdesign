@@ -1,9 +1,11 @@
 "use client";
 
-import { Description, Input, Label, ListBox, Select, Spinner, TextField, toast } from "@heroui/react";
+import { Input, Label, ListBox, Select, Spinner, TextField, toast } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Channels } from "@/types/api";
+import { ChannelOptionContent, ChannelSelectValue, channelDisplayName } from "./channel-icon";
+import { SecretField } from "./secret-field";
 import { LabeledSwitch, SaveBar, SettingsSection } from "./shared";
 import type { OthersSettings } from "./types";
 
@@ -54,14 +56,13 @@ export function OthersSettingsTab() {
 
   const { telemetry, randomImageAPI, cloudflareApiToken, webDAV, publicBrowse } = config;
 
-  // WebDAV 上传渠道选择：按类型分组
   const channelTypes = channels ? (Object.keys(channels) as (keyof Channels)[]) : [];
   const selectedType = webDAV.uploadChannel as keyof Channels | "";
   const nameList = (selectedType && (channels?.[selectedType] as { name: string }[])) || [];
 
   return (
     <div className="flex flex-col gap-6">
-      <SettingsSection title="遥测">
+      <SettingsSection stacked title="遥测">
         <LabeledSwitch
           label="启用遥测"
           isSelected={telemetry.enabled}
@@ -69,32 +70,33 @@ export function OthersSettingsTab() {
         />
       </SettingsSection>
 
-      <SettingsSection title="Cloudflare API">
-        <TextField
-          value={cloudflareApiToken.CF_ZONE_ID}
-          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_ZONE_ID: v } })}
-        >
-          <Label>Zone ID</Label>
-          <Input />
-        </TextField>
-        <TextField
-          value={cloudflareApiToken.CF_EMAIL}
-          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_EMAIL: v } })}
-        >
-          <Label>账户邮箱</Label>
-          <Input placeholder="admin@example.com" />
-        </TextField>
-        <TextField
-          value={cloudflareApiToken.CF_API_KEY}
-          onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_API_KEY: v } })}
-          type="password"
-        >
-          <Label>API Key</Label>
-          <Input />
-        </TextField>
+      <SettingsSection stacked title="Cloudflare API">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <TextField
+            value={cloudflareApiToken.CF_ZONE_ID}
+            onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_ZONE_ID: v } })}
+          >
+            <Label>Zone ID</Label>
+            <Input />
+          </TextField>
+          <TextField
+            value={cloudflareApiToken.CF_EMAIL}
+            onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_EMAIL: v } })}
+          >
+            <Label>账户邮箱</Label>
+            <Input placeholder="admin@example.com" />
+          </TextField>
+          <div className="lg:col-span-2">
+            <SecretField
+              label="API Key"
+              value={cloudflareApiToken.CF_API_KEY}
+              onChange={(v) => setConfig({ ...config, cloudflareApiToken: { ...cloudflareApiToken, CF_API_KEY: v } })}
+            />
+          </div>
+        </div>
       </SettingsSection>
 
-      <SettingsSection title="随机图 API">
+      <SettingsSection stacked title="随机图 API">
         <LabeledSwitch
           label="启用随机图 API"
           isSelected={randomImageAPI.enabled}
@@ -109,7 +111,7 @@ export function OthersSettingsTab() {
         </TextField>
       </SettingsSection>
 
-      <SettingsSection title="公开浏览">
+      <SettingsSection stacked title="公开浏览">
         <LabeledSwitch
           label="启用公开浏览"
           isSelected={publicBrowse.enabled}
@@ -124,72 +126,77 @@ export function OthersSettingsTab() {
         </TextField>
       </SettingsSection>
 
-      <SettingsSection title="WebDAV">
+      <SettingsSection stacked title="WebDAV">
         <LabeledSwitch
           label="启用 WebDAV"
           isSelected={webDAV.enabled}
           onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, enabled: v } })}
         />
-        <TextField
-          value={webDAV.username}
-          onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, username: v } })}
-        >
-          <Label>用户名</Label>
-          <Input placeholder="dav-user" />
-        </TextField>
-        <TextField
-          value={webDAV.password}
-          onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, password: v } })}
-          type="password"
-        >
-          <Label>密码</Label>
-          <Input />
-        </TextField>
-        <Select
-          aria-label="上传渠道类型"
-          selectedKey={webDAV.uploadChannel || undefined}
-          placeholder="选择渠道类型"
-          onSelectionChange={(k) => {
-            const type = k ? String(k) : "";
-            setConfig({ ...config, webDAV: { ...webDAV, uploadChannel: type, channelName: "" } });
-          }}
-        >
-          <Label>上传渠道类型</Label>
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              {channelTypes.map((t) => (
-                <ListBox.Item key={t} id={t}>
-                  {t}
-                </ListBox.Item>
-              ))}
-            </ListBox>
-          </Select.Popover>
-        </Select>
-        {nameList.length > 1 && (
-          <Select
-            aria-label="上传渠道名称"
-            selectedKey={webDAV.channelName || undefined}
-            placeholder="选择渠道名称"
-            onSelectionChange={(k) => setConfig({ ...config, webDAV: { ...webDAV, channelName: k ? String(k) : "" } })}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <TextField
+            value={webDAV.username}
+            onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, username: v } })}
           >
-            <Label>上传渠道名称</Label>
+            <Label>用户名</Label>
+            <Input placeholder="dav-user" />
+          </TextField>
+          <SecretField
+            label="密码"
+            value={webDAV.password}
+            onChange={(v) => setConfig({ ...config, webDAV: { ...webDAV, password: v } })}
+          />
+          <Select
+            aria-label="上传渠道类型"
+            selectedKey={webDAV.uploadChannel || undefined}
+            placeholder="选择渠道类型"
+            onSelectionChange={(k) => {
+              const type = k ? String(k) : "";
+              setConfig({ ...config, webDAV: { ...webDAV, uploadChannel: type, channelName: "" } });
+            }}
+          >
+            <Label>上传渠道类型</Label>
             <Select.Trigger>
-              <Select.Value />
+              <ChannelSelectValue channel={webDAV.uploadChannel} placeholder="选择渠道类型" />
             </Select.Trigger>
             <Select.Popover>
               <ListBox>
-                {nameList.map((c) => (
-                  <ListBox.Item key={c.name} id={c.name}>
-                    {c.name}
+                {channelTypes.map((t) => (
+                  <ListBox.Item
+                    key={t}
+                    id={t}
+                    textValue={channelDisplayName(String(t))}
+                  >
+                    <ChannelOptionContent channel={String(t)}>
+                      {channelDisplayName(String(t))}
+                    </ChannelOptionContent>
                   </ListBox.Item>
                 ))}
               </ListBox>
             </Select.Popover>
           </Select>
-        )}
+          {nameList.length > 1 && (
+            <Select
+              aria-label="上传渠道名称"
+              selectedKey={webDAV.channelName || undefined}
+              placeholder="选择渠道名称"
+              onSelectionChange={(k) => setConfig({ ...config, webDAV: { ...webDAV, channelName: k ? String(k) : "" } })}
+            >
+              <Label>上传渠道名称</Label>
+              <Select.Trigger>
+                <ChannelSelectValue channel={selectedType} placeholder="选择渠道名称" />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {nameList.map((c) => (
+                    <ListBox.Item key={c.name} id={c.name} textValue={c.name}>
+                      <ChannelOptionContent channel={selectedType}>{c.name}</ChannelOptionContent>
+                    </ListBox.Item>
+                  ))}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          )}
+        </div>
       </SettingsSection>
 
       <SaveBar onSave={() => void save()} saving={saving} dirty={JSON.stringify(config) !== snapshot} />

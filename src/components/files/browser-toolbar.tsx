@@ -4,6 +4,7 @@ import { Button, Dropdown, ListBox, SearchField, Select, ToggleButton, ToggleBut
 import { ArrowDownAZ, ArrowUpAZ, Filter, FolderTree, LayoutGrid, List, X } from "lucide-react";
 import type { Channels } from "@/types/api";
 import type { Filters, SortField, SortOrder } from "@/hooks/use-file-browser";
+import { ChannelOptionContent, ChannelSelectValue } from "@/components/settings/channel-icon";
 
 export type ViewMode = "grid" | "list";
 
@@ -129,13 +130,18 @@ export function BrowserToolbar(props: Props) {
                 onSelectionChange={(k) => onFilters({ ...filters, channelName: k ? String(k) : undefined, channel: undefined })}
               >
                 <Select.Trigger>
-                  <Select.Value />
+                  <ChannelSelectValue
+                    channel={filters.channelName?.split(":")[0]}
+                    placeholder="全部渠道"
+                  />
                 </Select.Trigger>
                 <Select.Popover>
                   <ListBox>
                     {channelOptions.map((c) => (
-                      <ListBox.Item key={c.id} id={c.id}>
-                        {c.label}
+                      <ListBox.Item key={c.id} id={c.id} textValue={c.label}>
+                        <ChannelOptionContent channel={c.id.split(":")[0]}>
+                          {c.label}
+                        </ChannelOptionContent>
                       </ListBox.Item>
                     ))}
                   </ListBox>

@@ -3,6 +3,7 @@
 import { Button, Input, Label, Modal, Switch, TextField, useOverlayState } from "@heroui/react";
 import { useEffect, useState } from "react";
 import type { AIProvider } from "@/types/api";
+import { SecretField } from "./secret-field";
 
 interface Props {
   provider?: AIProvider;
@@ -60,13 +61,12 @@ export function AIProviderEditor({ provider, trigger, onSubmit }: Props) {
                 <Label>Base URL</Label>
                 <Input placeholder="https://api.openai.com/v1" />
               </TextField>
-              <TextField value={apiKey} onChange={setApiKey}>
-                <Label>API Key</Label>
-                <Input
-                  type="password"
-                  placeholder={draft.credential.configured ? `已配置 ${draft.credential.maskedKey}` : "sk-..."}
-                />
-              </TextField>
+              <SecretField
+                label="API Key"
+                value={apiKey}
+                onChange={setApiKey}
+                placeholder={draft.credential.configured ? `已配置 ${draft.credential.maskedKey}` : "sk-..."}
+              />
               {draft.credential.configured && (
                 <label className="flex items-center gap-2 text-sm">
                   <Switch isSelected={clearKey} onChange={setClearKey} aria-label="清除已保存的 Key">

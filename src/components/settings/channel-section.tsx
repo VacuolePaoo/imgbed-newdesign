@@ -6,17 +6,9 @@ import { useState } from "react";
 import type { ChannelType } from "@/types/api";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ChannelEditorButton } from "./channel-editor";
+import { ChannelIcon } from "./channel-icon";
 import { LabeledSwitch, SettingsSection } from "./shared";
 import type { UploadChannel, UploadSectionData } from "./types";
-
-const SECTION_HINTS: Record<string, string> = {
-  telegram: "通过 Telegram Bot 上传文件",
-  cfr2: "Cloudflare R2 对象存储，凭据由部署时的环境变量提供",
-  s3: "任意 S3 兼容对象存储",
-  discord: "通过 Discord Bot 上传文件",
-  huggingface: "使用 HuggingFace 仓库存储",
-  webdav: "WebDAV 协议存储",
-};
 
 /** 单个渠道类型的设置分区：渠道列表 + 负载均衡开关 */
 export function ChannelSection({
@@ -47,48 +39,58 @@ export function ChannelSection({
 
   return (
     <SettingsSection
-      title={label}
-     
+      title={
+        <span className="flex items-center gap-2">
+          <ChannelIcon channel={type} className="size-5" />
+          {label}
+        </span>
+      }
       actions={<ChannelEditorButton type={type} onCreate={addChannel} onUpdate={updateChannel} />}
     >
-      {data.channels.length === 0 && (
-        <p className="text-sm text-muted lg:col-span-2">暂无渠道，点击右上角「添加渠道」新建。</p>
-      )}
+      {data.channels.length === 0 && <p className="text-sm text-muted lg:col-span-2">暂无渠道</p>}
       {data.channels.map((c) => (
-        <div key={c.name} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 lg:col-span-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <p className="truncate text-sm font-medium">{c.name}</p>
-              {c.fixed && (
-                <Chip color="accent" variant="secondary" size="sm">
-                  环境变量
-                </Chip>
-              )}
+        <div
+          key={c.name}
+          className="flex flex-col gap-3 rounded-lg border border-border px-3 py-3 sm:flex-row sm:items-center lg:col-span-2"
+        >
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <ChannelIcon channel={c.type || type} className="mt-0.5 size-5" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="min-w-0 break-all text-sm font-medium">{c.name}</p>
+                {c.fixed && (
+                  <Chip color="accent" variant="secondary" size="sm" className="shrink-0">
+                    环境变量
+                  </Chip>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-muted">{describeChannel(c)}</p>
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted">{describeChannel(c)}</p>
           </div>
-          <Switch
-            isSelected={c.enabled !== false}
-            onChange={(v) => updateChannel({ ...c, enabled: v })}
-            aria-label={`启用 ${c.name}`}
-          >
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-            </Switch.Content>
-          </Switch>
-          <ChannelEditorButton type={type} channel={c} onCreate={addChannel} onUpdate={updateChannel} />
-          <Button
-            isIconOnly
-            size="sm"
-            variant="ghost"
-            aria-label={`删除 ${c.name}`}
-            isDisabled={c.fixed}
-            onPress={() => setPendingDelete(c)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
+          <div className="flex shrink-0 items-center justify-end gap-1.5 self-end sm:self-auto">
+            <Switch
+              isSelected={c.enabled !== false}
+              onChange={(v) => updateChannel({ ...c, enabled: v })}
+              aria-label={`启用 ${c.name}`}
+            >
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
+            <ChannelEditorButton type={type} channel={c} onCreate={addChannel} onUpdate={updateChannel} />
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label={`删除 ${c.name}`}
+              isDisabled={c.fixed}
+              onPress={() => setPendingDelete(c)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
         </div>
       ))}
       {(data.channels.length >= 2 || data.loadBalance?.enabled === true) && (

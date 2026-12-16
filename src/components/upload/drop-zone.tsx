@@ -2,8 +2,8 @@
 
 import { Button, cn } from "@heroui/react";
 import { CloudUpload, FolderUp, ImagePlus } from "lucide-react";
-import { useRef, useState } from "react";
-import { collectFilesFromDataTransferItems, filesToUploadEntries, type UploadEntryFile } from "@/lib/directory";
+import { useRef } from "react";
+import { filesToUploadEntries, type UploadEntryFile } from "@/lib/directory";
 import { useI18n } from "@/lib/i18n";
 
 interface DropZoneProps {
@@ -14,47 +14,22 @@ interface DropZoneProps {
 }
 
 /**
- * 拖放 / 选择上传区域
- * 外层只负责接收拖放；点击选择由内部两个真实按钮承担（避免 button 嵌套 button 的无障碍问题）
- * 文件夹拖入时异步递归展开（FileSystemHandle 优先，webkitGetAsEntry 兜底），保留相对路径
+ * 文件选择与上传入口区域
+ * 全屏拖放监听由页面统一处理；这里只负责点击选择文件/文件夹
  */
 export function DropZone({ onFiles, children, className, disabled }: DropZoneProps) {
-  const [active, setActive] = useState(false);
   const { t } = useI18n();
-  const [scanning, setScanning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
 
-  async function handleDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setActive(false);
-    if (disabled) return;
-    setScanning(true);
-    try {
-      const entries = await collectFilesFromDataTransferItems(e.dataTransfer.items);
-      if (entries.length) onFiles(entries);
-    } finally {
-      setScanning(false);
-    }
-  }
-
   return (
     <div
-      data-active={active}
       aria-disabled={disabled}
       className={cn(
         "drop-zone flex flex-col items-center justify-center gap-2 px-6 py-11 text-center",
         disabled && "pointer-events-none opacity-60",
         className,
       )}
-      onDragOver={(e) => {
-        e.preventDefault();
-        if (!disabled) setActive(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) setActive(false);
-      }}
-      onDrop={(e) => void handleDrop(e)}
     >
       <input
         ref={fileRef}
@@ -82,10 +57,8 @@ export function DropZone({ onFiles, children, className, disabled }: DropZonePro
 
       {children || (
         <>
-          <CloudUpload className={cn("size-8 text-muted transition-colors", (active || scanning) && "text-accent")} strokeWidth={1.6} />
-          <p className="mt-1 text-[15px] font-medium">
-            {scanning ? t("upload.scanning") : active ? t("upload.dropActive") : t("upload.drop")}
-          </p>
+          <CloudUpload className="size-8 text-muted" strokeWidth={1.6} />
+          <p className="mt-1 text-[15px] font-medium">{t("upload.drop")}</p>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <Button size="sm" variant="primary" onPress={() => fileRef.current?.click()}>
               <ImagePlus className="size-4" />

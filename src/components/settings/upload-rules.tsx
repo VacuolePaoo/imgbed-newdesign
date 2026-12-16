@@ -1,11 +1,11 @@
 "use client";
 
-import { Button, Description, Input, Label, ListBox, Select, toast } from "@heroui/react";
-import { Eraser } from "lucide-react";
+import { Button, Card, Label, ListBox, Modal, Select, Switch, toast, useOverlayState } from "@heroui/react";
+import { Eraser, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { ChipListEditor } from "./editors";
-import { LabeledSwitch, SettingsSection } from "./shared";
+import { LabeledSwitch } from "./shared";
 import type { FileExpiryConfig, FileFormatConfig } from "./types";
 
 const EXPIRE_PATTERN = /^[1-9]\d{0,5}[hd]$/;
@@ -30,6 +30,54 @@ const EXT_PRESETS: { label: string; items: string[] }[] = [
   { label: "压缩包", items: ["zip", "rar", "7z", "tar", "gz"] },
 ];
 
+function formatExpireLabel(o: string): string {
+  if (o === "forever") return "永久";
+  const m = /^(\d+)([hd])$/.exec(o);
+  if (!m) return o;
+  return `${m[1]} ${m[2] === "h" ? "小时" : "天"}`;
+}
+
+/** 单行设置卡片：左侧标题，右侧可选设置按钮 + 开关 */
+function RuleCard({
+  title,
+  enabled,
+  onToggle,
+  onConfigure,
+  disabled,
+}: {
+  title: string;
+  enabled: boolean;
+  onToggle: (v: boolean) => void;
+  onConfigure?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Card className="flex-row items-center justify-between gap-4 px-4 py-3">
+      <p className="min-w-0 truncate text-sm font-medium">{title}</p>
+      <div className="flex shrink-0 items-center gap-1">
+        {enabled && onConfigure && (
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label={`配置${title}`}
+            onPress={onConfigure}
+          >
+            <Settings2 className="size-4" />
+          </Button>
+        )}
+        <Switch isSelected={enabled} onChange={onToggle} isDisabled={disabled} aria-label={title}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
+        </Switch>
+      </div>
+    </Card>
+  );
+}
+
 /** 文件有效期 + 格式限制 + 到期清理 */
 export function UploadRulesSections({
   fileExpiry,
@@ -42,111 +90,215 @@ export function UploadRulesSections({
   onExpiryChange: (v: FileExpiryConfig) => void;
   onFormatChange: (v: FileFormatConfig) => void;
 }) {
+  const expiryModal = useOverlayState();
+  const formatModal = useOverlayState();
+
   return (
-    <>
-      <SettingsSection title="文件有效期">
-        <LabeledSwitch
-          label="启用有效期"
-         
-          isSelected={fileExpiry.enabled}
-          onChange={(v) => onExpiryChange({ ...fileExpiry, enabled: v })}
-        />
-        {fileExpiry.enabled && (
-          <>
-            <div>
-              <p className="mb-2 text-sm font-medium">有效期选项</p>
+    <div className="flex flex-col gap-3">
+      <RuleCard
+        title="文件有效期"
+        enabled={fileExpiry.enabled}
+        onToggle={(v) => onExpiryChange({ ...fileExpiry, enabled: v })}
+        onConfigure={() => expiryModal.open()}
+      />
+      <RuleCard
+        title="上传格式限制"
+        enabled={fileFormat.enabled}
+        onToggle={(v) => onFormatChange({ ...fileFormat, enabled: v })}
+        onConfigure={() => formatModal.open()}
+      />
+      <ExpiryCleanupCard />
+
+      <ExpiryModal
+        state={expiryModal}
+        config={fileExpiry}
+        onSave={(v) => onExpiryChange({ ...v, enabled: true })}
+      />
+      <FormatModal
+        state={formatModal}
+        config={fileFormat}
+        onSave={(v) => onFormatChange({ ...v, enabled: true })}
+      />
+    </div>
+  );
+}
+
+function ExpiryModal({
+  state,
+  config,
+  onSave,
+}: {
+  state: ReturnType<typeof useOverlayState>;
+  config: FileExpiryConfig;
+  onSave: (v: FileExpiryConfig) => void;
+}) {
+  const [draft, setDraft] = useState(config);
+
+  useEffect(() => {
+    if (state.isOpen) {
+      setDraft({
+        ...config,
+        options: config.options?.length ? config.options : ["1d", "7d", "30d", "forever"],
+        defaultExpire: config.defaultExpire || config.options?.[0] || "forever",
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isOpen]);
+
+  function submit() {
+    if (draft.options.length === 0) {
+      toast.warning("至少需要一个有效期选项");
+      return;
+    }
+    const invalid = draft.options.find((o) => validExpireOption(o));
+    if (invalid) {
+      toast.warning(`有效期选项不合法：${invalid}`);
+      return;
+    }
+    const defaultExpire = draft.options.includes(draft.defaultExpire) ? draft.defaultExpire : draft.options[0];
+    onSave({ ...draft, defaultExpire, enabled: true });
+    state.close();
+  }
+
+  return (
+    <Modal state={state}>
+      <Modal.Backdrop>
+        <Modal.Container size="md">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>文件有效期</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4">
               <ChipListEditor
-                values={fileExpiry.options}
-                onChange={(options) => onExpiryChange({ ...fileExpiry, options })}
+                values={draft.options}
+                onChange={(options) => setDraft({ ...draft, options })}
                 placeholder="如 12h、7d、30d 或 forever"
                 max={20}
                 validate={validExpireOption}
               />
-            </div>
-            <Select
-              aria-label="默认有效期"
-              selectedKey={fileExpiry.defaultExpire}
-              placeholder="选择默认有效期"
-              onSelectionChange={(k) => k && onExpiryChange({ ...fileExpiry, defaultExpire: String(k) })}
-            >
-              <Label>默认有效期</Label>
-              <Select.Trigger>
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {fileExpiry.options.map((o) => (
-                    <ListBox.Item key={o} id={o}>
-                      {formatExpireLabel(o)}
-                    </ListBox.Item>
-                  ))}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-            <LabeledSwitch
-              label="允许用户自定义"
-             
-              isSelected={fileExpiry.allowCustom}
-              onChange={(v) => onExpiryChange({ ...fileExpiry, allowCustom: v })}
-            />
-          </>
-        )}
-      </SettingsSection>
-
-      <SettingsSection title="上传格式限制">
-        <LabeledSwitch
-          label="启用格式限制"
-          isSelected={fileFormat.enabled}
-          onChange={(v) => onFormatChange({ ...fileFormat, enabled: v })}
-        />
-        {fileFormat.enabled && (
-          <>
-            <Select
-              aria-label="限制模式"
-              selectedKey={fileFormat.mode}
-              placeholder="选择限制模式"
-              onSelectionChange={(k) => k && onFormatChange({ ...fileFormat, mode: k as FileFormatConfig["mode"] })}
-            >
-              <Label>限制模式</Label>
-              <Select.Trigger>
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="whitelist">白名单（仅允许列出的扩展名）</ListBox.Item>
-                  <ListBox.Item id="blacklist">黑名单（禁止列出的扩展名）</ListBox.Item>
-                </ListBox>
-              </Select.Popover>
-            </Select>
-            <div>
-              <p className="mb-2 text-sm font-medium">
-                {fileFormat.mode === "whitelist" ? "允许的扩展名" : "禁止的扩展名"}
-              </p>
-              <ChipListEditor
-                values={fileFormat.extensions}
-                onChange={(extensions) => onFormatChange({ ...fileFormat, extensions })}
-                placeholder="输入扩展名后回车，如 png"
-                quickAdd={EXT_PRESETS}
-                addLabel="添加"
+              <Select
+                aria-label="默认有效期"
+                selectedKey={draft.defaultExpire}
+                placeholder="选择默认有效期"
+                onSelectionChange={(k) => k && setDraft({ ...draft, defaultExpire: String(k) })}
+              >
+                <Label>默认有效期</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {draft.options.map((o) => (
+                      <ListBox.Item key={o} id={o}>
+                        {formatExpireLabel(o)}
+                      </ListBox.Item>
+                    ))}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              <LabeledSwitch
+                label="允许用户自定义"
+                isSelected={draft.allowCustom}
+                onChange={(v) => setDraft({ ...draft, allowCustom: v })}
               />
-            </div>
-          </>
-        )}
-      </SettingsSection>
-
-      <ExpiryCleanupSection />
-    </>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => state.close()}>
+                取消
+              </Button>
+              <Button variant="primary" onPress={submit}>
+                完成
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }
 
-function formatExpireLabel(o: string): string {
-  if (o === "forever") return "永久";
-  const m = /^(\d+)([hd])$/.exec(o);
-  if (!m) return o;
-  return `${m[1]} ${m[2] === "h" ? "小时" : "天"}`;
+function FormatModal({
+  state,
+  config,
+  onSave,
+}: {
+  state: ReturnType<typeof useOverlayState>;
+  config: FileFormatConfig;
+  onSave: (v: FileFormatConfig) => void;
+}) {
+  const [draft, setDraft] = useState(config);
+
+  useEffect(() => {
+    if (state.isOpen) setDraft(config);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isOpen]);
+
+  function submit() {
+    if (draft.mode === "whitelist" && draft.extensions.length === 0) {
+      toast.warning("白名单模式下至少需要一个扩展名");
+      return;
+    }
+    onSave({ ...draft, enabled: true });
+    state.close();
+  }
+
+  return (
+    <Modal state={state}>
+      <Modal.Backdrop>
+        <Modal.Container size="md">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>上传格式限制</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4">
+              <Select
+                aria-label="限制模式"
+                selectedKey={draft.mode}
+                placeholder="选择限制模式"
+                onSelectionChange={(k) => k && setDraft({ ...draft, mode: k as FileFormatConfig["mode"] })}
+              >
+                <Label>限制模式</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item id="whitelist">白名单</ListBox.Item>
+                    <ListBox.Item id="blacklist">黑名单</ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              <div>
+                <p className="mb-2 text-sm font-medium">
+                  {draft.mode === "whitelist" ? "允许的扩展名" : "禁止的扩展名"}
+                </p>
+                <ChipListEditor
+                  values={draft.extensions}
+                  onChange={(extensions) => setDraft({ ...draft, extensions })}
+                  placeholder="输入扩展名后回车，如 png"
+                  quickAdd={EXT_PRESETS}
+                  addLabel="添加"
+                />
+              </div>
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => state.close()}>
+                取消
+              </Button>
+              <Button variant="primary" onPress={submit}>
+                完成
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
 }
 
-function ExpiryCleanupSection() {
+function ExpiryCleanupCard() {
   const [pending, setPending] = useState<number | null>(null);
   const [cleaning, setCleaning] = useState(false);
 
@@ -176,16 +328,18 @@ function ExpiryCleanupSection() {
   }
 
   return (
-    <SettingsSection title="到期清理">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm">
-          已到期待清理：<span className="font-medium">{pending === null ? "-" : `${pending} 个`}</span>
-        </p>
-        <Button variant="secondary" isPending={cleaning} isDisabled={pending === 0} onPress={() => void cleanup()}>
-          <Eraser className="size-4" />
-          立即清理
-        </Button>
-      </div>
-    </SettingsSection>
+    <Card className="flex-row items-center justify-between gap-4 px-4 py-3">
+      <p className="min-w-0 truncate text-sm font-medium">到期清理</p>
+      <Button
+        size="sm"
+        variant="secondary"
+        isPending={cleaning}
+        isDisabled={pending === 0}
+        onPress={() => void cleanup()}
+      >
+        <Eraser className="size-4" />
+        立即清理
+      </Button>
+    </Card>
   );
 }

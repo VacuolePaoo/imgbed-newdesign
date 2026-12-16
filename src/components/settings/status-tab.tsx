@@ -1,34 +1,71 @@
 "use client";
 
-import { Button, Card, Chip, Spinner, toast } from "@heroui/react";
-import { Activity, RefreshCw, TrendingUp } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Button, ListBox, Select, Spinner, toast } from "@heroui/react";
+import { RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { SystemInfo } from "@/types/api";
 import { MaintenancePanel } from "./maintenance-panel";
-import { SettingsSection, timeAgo } from "./shared";
-import { ChannelStats, FileEdgeCards, StatusOverview, TrendChart } from "./status-overview";
+import { SettingsSection } from "./shared";
+import { ChannelStats, StatusOverview, TrendChart } from "./status-overview";
 
-/** 系统状态：概览、趋势、分布与维护工具 */
+type RangeKey = "30d" | "180d" | "all";
+
+const RANGES: { id: RangeKey; label: string }[] = [
+  { id: "30d", label: "近一个月" },
+  { id: "180d", label: "近半年" },
+  { id: "all", label: "全部时间" },
+];
+
+function localDateString(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function trendQuery(range: RangeKey): Record<string, string | number> {
+  // 后端 getLocalDayNumber 使用 timestamp - timezoneOffset*60000，与 JS getTimezoneOffset() 符号一致
+  const timezoneOffset = new Date().getTimezoneOffset();
+  if (range === "all") {
+    return { timezoneOffset, trendMaxPoints: 90 };
+  }
+  const days = range === "30d" ? 30 : 180;
+  const end = new Date();
+  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - (days - 1));
+  return {
+    timezoneOffset,
+    trendMaxPoints: range === "30d" ? 30 : 60,
+    trendStartDate: localDateString(start),
+    trendEndDate: localDateString(end),
+  };
+}
+
+/** 系统状态：统计、趋势、分布与维护工具 */
 export function StatusSettingsTab() {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [range, setRange] = useState<RangeKey>("30d");
+  const reqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++reqRef.current;
     setLoading(true);
     try {
-      const data = await api.systemInfo();
+      const data = await api.systemInfo(trendQuery(range));
+      if (id !== reqRef.current) return;
       setInfo(data);
       setError(data?.success === false ? "索引暂不可用，可尝试重建索引" : null);
     } catch (e) {
+      if (id !== reqRef.current) return;
       const msg = e instanceof ApiError ? e.message : "加载系统状态失败";
       setError(msg);
       toast.danger(msg);
     } finally {
-      setLoading(false);
+      if (id === reqRef.current) setLoading(false);
     }
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     void load();
@@ -54,52 +91,47 @@ export function StatusSettingsTab() {
     );
   }
 
-  const channelCount = Object.keys(info.channelStats || {}).length;
   const healthy = !error && info.success;
-  const summary = error
-    ? "索引状态异常，请尝试重建索引"
-    : `已索引 ${Number(info.totalFiles || 0).toLocaleString()} 个文件，分布在 ${channelCount} 个渠道`;
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="flex-row flex-wrap items-center justify-between gap-4 p-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Chip size="sm" variant="soft" color={healthy ? "success" : "danger"}>
-              <Activity className="size-3" />
-              {healthy ? "运行正常" : "需要注意"}
-            </Chip>
-            <span className="text-xs text-muted">状态更新于 {timeAgo(info.lastUpdated)}</span>
-          </div>
-          <p className="mt-2 text-sm text-muted">{summary}</p>
-        </div>
-        <Button size="sm" variant="secondary" isPending={loading} onPress={() => void load()}>
-          <RefreshCw className="size-3.5" />
-          刷新数据
-        </Button>
-      </Card>
-
-      <StatusOverview info={info} />
+      <StatusOverview info={info} loading={loading} healthy={healthy} onRefresh={() => void load()} />
 
       <SettingsSection
+        stacked
         title="上传趋势"
-        description={info.uploadTrend?.range ? `${info.uploadTrend.range.startDate} 至 ${info.uploadTrend.range.endDate}` : "近期上传量"}
         actions={
-          <span className="flex items-center gap-1.5 text-xs text-muted">
-            <TrendingUp className="size-3.5" />
-            合计 {info.uploadTrend?.total?.reduce((a, b) => a + b, 0) ?? 0} 次
-          </span>
+          <Select
+            aria-label="统计范围"
+            selectedKey={range}
+            onSelectionChange={(k) => k && setRange(String(k) as RangeKey)}
+            className="w-32"
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {RANGES.map((r) => (
+                  <ListBox.Item key={r.id} id={r.id}>
+                    {r.label}
+                  </ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         }
       >
         {info.uploadTrend?.labels?.length ? (
-          <TrendChart info={info} />
+          <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
+            <TrendChart info={info} />
+          </div>
         ) : (
-          <p className="text-sm text-muted lg:col-span-2">暂无上传记录</p>
+          <p className="text-sm text-muted">暂无上传记录</p>
         )}
       </SettingsSection>
 
       <ChannelStats info={info} />
-      <FileEdgeCards info={info} />
       <MaintenancePanel onRefresh={() => void load()} />
     </div>
   );

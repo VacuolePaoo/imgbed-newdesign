@@ -3,22 +3,24 @@
 import {
   Button,
   Checkbox,
-  Description,
   Input,
   Label,
   ListBox,
+  Modal,
   NumberField,
   Select,
   Spinner,
   TextField,
   toast,
+  useOverlayState,
 } from "@heroui/react";
 import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { KeyValueEditor } from "./editors";
-import { LabeledSwitch, SaveBar, SettingsSection } from "./shared";
+import { SecretField } from "./secret-field";
+import { LabeledSwitch, SaveBar, SettingsSection, SettingSwitchCard } from "./shared";
 import { TokenManager } from "./token-manager";
 import type { SecuritySettings } from "./types";
 
@@ -38,12 +40,17 @@ function validSizes(v: string): boolean {
     });
 }
 
+type ModerateConfig = SecuritySettings["upload"]["moderate"];
+type IpQueryConfig = SecuritySettings["upload"]["ipQuery"];
+
 /** 安全设置：认证 / Token / 图片审查 / IP 属地 / 访问管理 */
 export function SecuritySettingsTab() {
   const [config, setConfig] = useState<SecuritySettings | null>(null);
   const [clearUser, setClearUser] = useState(false);
   const [clearAdmin, setClearAdmin] = useState(false);
   const [saving, setSaving] = useState(false);
+  const moderateState = useOverlayState();
+  const ipState = useOverlayState();
   const router = useRouter();
 
   useEffect(() => {
@@ -56,7 +63,7 @@ export function SecuritySettingsTab() {
   async function save() {
     if (!config) return;
     if (config.access.imageTransformEnabled && !validSizes(config.access.imageTransformAllowedSizes)) {
-      toast.warning("图片转换尺寸格式不合法：应为 auto 或数字组成的 宽x高 对，且不能同时为 auto");
+      toast.warning("图片转换尺寸格式不合法");
       return;
     }
     setSaving(true);
@@ -110,15 +117,13 @@ export function SecuritySettingsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SettingsSection title="用户认证">
-        <TextField
+      <SettingsSection stacked title="用户认证">
+        <SecretField
+          label="认证码"
           value={auth.user.authCode}
           onChange={(v) => setConfig({ ...config, auth: { ...auth, user: { ...auth.user, authCode: v } } })}
-          type="password"
-        >
-          <Label>认证码</Label>
-          <Input placeholder={auth.user._hasPassword ? "未修改（留空保持原密码）" : "未设置"} />
-        </TextField>
+          placeholder={auth.user._hasPassword ? "留空则不修改" : "未设置"}
+        />
         <ClearPasswordCheckbox checked={clearUser} onChange={setClearUser} hasPassword={!!auth.user._hasPassword} />
       </SettingsSection>
 
@@ -130,164 +135,283 @@ export function SecuritySettingsTab() {
           <Label>用户名</Label>
           <Input placeholder="admin" />
         </TextField>
-        <TextField
+        <SecretField
+          label="密码"
           value={auth.admin.adminPassword}
           onChange={(v) => setConfig({ ...config, auth: { ...auth, admin: { ...auth.admin, adminPassword: v } } })}
-          type="password"
-        >
-          <Label>密码</Label>
-          <Input placeholder={auth.admin._hasPassword ? "未修改（留空保持原密码）" : "未设置"} />
-        </TextField>
-        <ClearPasswordCheckbox checked={clearAdmin} onChange={setClearAdmin} hasPassword={!!auth.admin._hasPassword} />
+          placeholder={auth.admin._hasPassword ? "留空则不修改" : "未设置"}
+        />
+        <div className="lg:col-span-2">
+          <ClearPasswordCheckbox checked={clearAdmin} onChange={setClearAdmin} hasPassword={!!auth.admin._hasPassword} />
+        </div>
       </SettingsSection>
 
-      <SettingsSection title="API Token 管理">
+      <SettingsSection stacked title="API Token 管理">
         <TokenManager />
       </SettingsSection>
 
-      <SettingsSection title="图片审查">
-        <LabeledSwitch
-          label="启用图片审查"
+      <div className="flex flex-col gap-3">
+        <SettingSwitchCard
+          title="图片审查"
           isSelected={upload.moderate.enabled}
-          onChange={(v) => setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, enabled: v } } })}
+          onToggle={(v) => {
+            if (v) moderateState.open();
+            else setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, enabled: false } } });
+          }}
+          onConfigure={() => moderateState.open()}
         />
-        <Select
-          aria-label="审查服务"
-          selectedKey={upload.moderate.channel}
-          placeholder="选择审查服务"
-          onSelectionChange={(k) => k && setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, channel: String(k) } } })}
-        >
-          <Label>审查服务</Label>
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popover>
-            <ListBox>
-              <ListBox.Item id="moderatecontent.com">moderatecontent.com</ListBox.Item>
-              <ListBox.Item id="nsfwjs">nsfwjs（自部署）</ListBox.Item>
-            </ListBox>
-          </Select.Popover>
-        </Select>
-        {upload.moderate.channel === "nsfwjs" ? (
-          <TextField
-            value={upload.moderate.nsfwApiPath}
-            onChange={(v) => setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, nsfwApiPath: v } } })}
-          >
-            <Label>API 路径</Label>
-            <Input placeholder="https://nsfwjs.example.com/classify" />
-          </TextField>
-        ) : (
-          <TextField
-            value={upload.moderate.moderateContentApiKey}
-            onChange={(v) => setConfig({ ...config, upload: { ...upload, moderate: { ...upload.moderate, moderateContentApiKey: v } } })}
-          >
-            <Label>API Key</Label>
-            <Input placeholder="moderatecontent.com 的 API Key" />
-          </TextField>
-        )}
-      </SettingsSection>
+        <ModerateModal
+          state={moderateState}
+          config={upload.moderate}
+          onSave={(next) =>
+            setConfig({ ...config, upload: { ...upload, moderate: { ...next, enabled: true } } })
+          }
+        />
+      </div>
 
-      <SettingsSection title="IP 属地查询">
-        <LabeledSwitch
-          label="启用 IP 属地查询"
+      <div className="flex flex-col gap-3">
+        <SettingSwitchCard
+          title="IP 属地查询"
           isSelected={upload.ipQuery.enabled}
-          onChange={(v) => setConfig({ ...config, upload: { ...upload, ipQuery: { ...upload.ipQuery, enabled: v } } })}
+          onToggle={(v) => {
+            if (v) ipState.open();
+            else setConfig({ ...config, upload: { ...upload, ipQuery: { ...upload.ipQuery, enabled: false } } });
+          }}
+          onConfigure={() => ipState.open()}
         />
-        <TextField
-          value={upload.ipQuery.customApi.url}
-          onChange={(v) =>
-            setConfig({ ...config, upload: { ...upload, ipQuery: { ...upload.ipQuery, customApi: { ...upload.ipQuery.customApi, url: v } } } })
+        <IpQueryModal
+          state={ipState}
+          config={upload.ipQuery}
+          onSave={(next) =>
+            setConfig({ ...config, upload: { ...upload, ipQuery: { ...next, enabled: true } } })
           }
-        >
-          <Label>API 地址</Label>
-          <Input placeholder="https://api.example.com/ip-info" />
-        </TextField>
-        <div>
-          <p className="mb-2 text-sm font-medium">请求参数</p>
-          <KeyValueEditor
-            rows={upload.ipQuery.customApi.params}
-            onChange={(params) =>
-              setConfig({ ...config, upload: { ...upload, ipQuery: { ...upload.ipQuery, customApi: { ...upload.ipQuery.customApi, params } } } })
-            }
-            keyPlaceholder="参数名"
-            valuePlaceholder='参数值，如 {ip}'
-          />
-        </div>
-        <StringListEditor
-          title="响应字段"
-          values={upload.ipQuery.customApi.responseFields}
-          onChange={(responseFields) =>
-            setConfig({ ...config, upload: { ...upload, ipQuery: { ...upload.ipQuery, customApi: { ...upload.ipQuery.customApi, responseFields } } } })
-          }
-          placeholder='如 data.province'
         />
-      </SettingsSection>
+      </div>
 
-      <SettingsSection title="访问管理">
-        <TextField value={access.allowedDomains} onChange={(v) => setConfig({ ...config, access: { ...access, allowedDomains: v } })}>
-          <Label>允许的域名</Label>
-          <Input placeholder="img.example.com,cdn.example.com" />
-        </TextField>
-        <LabeledSwitch
-          label="白名单模式"
-         
-          isSelected={access.whiteListMode}
-          onChange={(v) => setConfig({ ...config, access: { ...access, whiteListMode: v } })}
-        />
-        <LabeledSwitch
-          label="启用图片转换"
-         
-          isSelected={access.imageTransformEnabled}
-          onChange={(v) => setConfig({ ...config, access: { ...access, imageTransformEnabled: v } })}
-        />
-        {access.imageTransformEnabled && (
-          <TextField
-            value={access.imageTransformAllowedSizes}
-            onChange={(v) => setConfig({ ...config, access: { ...access, imageTransformAllowedSizes: v } })}
-          >
-            <Label>允许的转换尺寸</Label>
-            <Input placeholder="autox300,300xauto,200x200"
-            />
+      <SettingsSection stacked title="访问管理">
+        <div className="flex flex-col gap-3">
+          <LabeledSwitch
+            label="白名单模式"
+            isSelected={access.whiteListMode}
+            onChange={(v) => setConfig({ ...config, access: { ...access, whiteListMode: v } })}
+          />
+          <TextField value={access.allowedDomains} onChange={(v) => setConfig({ ...config, access: { ...access, allowedDomains: v } })}>
+            <Label>允许的域名</Label>
+            <Input placeholder="img.example.com, cdn.example.com" />
           </TextField>
-        )}
-        <LabeledSwitch
-          label="安全会话"
-         
-          isSelected={access.sessionSecure}
-          onChange={(v) => setConfig({ ...config, access: { ...access, sessionSecure: v } })}
-        />
-        <div className="grid grid-cols-2 gap-3 lg:col-span-2">
-          <NumberField
-            value={access.userSessionMaxAge}
-            onChange={(v) => setConfig({ ...config, access: { ...access, userSessionMaxAge: Number(v) || 1 } })}
-            minValue={1}
-            maxValue={3650}
-          >
-            <Label>用户会话有效期（天）</Label>
-            <NumberField.Group>
-              <NumberField.Input />
-              <NumberField.IncrementButton />
-              <NumberField.DecrementButton />
-            </NumberField.Group>
-          </NumberField>
-          <NumberField
-            value={access.adminSessionMaxAge}
-            onChange={(v) => setConfig({ ...config, access: { ...access, adminSessionMaxAge: Number(v) || 1 } })}
-            minValue={1}
-            maxValue={3650}
-          >
-            <Label>管理员会话有效期（天）</Label>
-            <NumberField.Group>
-              <NumberField.Input />
-              <NumberField.IncrementButton />
-              <NumberField.DecrementButton />
-            </NumberField.Group>
-          </NumberField>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          <LabeledSwitch
+            label="启用图片转换"
+            isSelected={access.imageTransformEnabled}
+            onChange={(v) => setConfig({ ...config, access: { ...access, imageTransformEnabled: v } })}
+          />
+          {access.imageTransformEnabled && (
+            <TextField
+              value={access.imageTransformAllowedSizes}
+              onChange={(v) => setConfig({ ...config, access: { ...access, imageTransformAllowedSizes: v } })}
+            >
+              <Label>允许的转换尺寸</Label>
+              <Input placeholder="autox300, 300xauto, 200x200" />
+            </TextField>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          <LabeledSwitch
+            label="安全会话"
+            isSelected={access.sessionSecure}
+            onChange={(v) => setConfig({ ...config, access: { ...access, sessionSecure: v } })}
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <NumberField
+              value={access.userSessionMaxAge}
+              onChange={(v) => setConfig({ ...config, access: { ...access, userSessionMaxAge: Number(v) || 1 } })}
+              minValue={1}
+              maxValue={3650}
+            >
+              <Label>用户会话有效期（天）</Label>
+              <NumberField.Group>
+                <NumberField.DecrementButton />
+                <NumberField.Input />
+                <NumberField.IncrementButton />
+              </NumberField.Group>
+            </NumberField>
+            <NumberField
+              value={access.adminSessionMaxAge}
+              onChange={(v) => setConfig({ ...config, access: { ...access, adminSessionMaxAge: Number(v) || 1 } })}
+              minValue={1}
+              maxValue={3650}
+            >
+              <Label>管理员会话有效期（天）</Label>
+              <NumberField.Group>
+                <NumberField.DecrementButton />
+                <NumberField.Input />
+                <NumberField.IncrementButton />
+              </NumberField.Group>
+            </NumberField>
+          </div>
         </div>
       </SettingsSection>
 
       <SaveBar onSave={() => void save()} saving={saving} />
     </div>
+  );
+}
+
+function ModerateModal({
+  state,
+  config,
+  onSave,
+}: {
+  state: ReturnType<typeof useOverlayState>;
+  config: ModerateConfig;
+  onSave: (v: ModerateConfig) => void;
+}) {
+  const [draft, setDraft] = useState<ModerateConfig>(config);
+
+  useEffect(() => {
+    if (state.isOpen) {
+      setDraft({ ...config, channel: config.channel || "moderatecontent.com" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isOpen]);
+
+  return (
+    <Modal state={state}>
+      <Modal.Backdrop>
+        <Modal.Container size="md">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>图片审查</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4">
+              <Select
+                aria-label="审查服务"
+                selectedKey={draft.channel}
+                placeholder="选择审查服务"
+                onSelectionChange={(k) => k && setDraft({ ...draft, channel: String(k) })}
+              >
+                <Label>审查服务</Label>
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    <ListBox.Item id="moderatecontent.com">moderatecontent.com</ListBox.Item>
+                    <ListBox.Item id="nsfwjs">NSFW.js（自部署）</ListBox.Item>
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              {draft.channel === "nsfwjs" ? (
+                <TextField value={draft.nsfwApiPath} onChange={(v) => setDraft({ ...draft, nsfwApiPath: v })}>
+                  <Label>API 路径</Label>
+                  <Input placeholder="https://nsfwjs.example.com/classify" />
+                </TextField>
+              ) : (
+                <SecretField
+                  label="API Key"
+                  value={draft.moderateContentApiKey}
+                  onChange={(v) => setDraft({ ...draft, moderateContentApiKey: v })}
+                />
+              )}
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => state.close()}>
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                onPress={() => {
+                  onSave({ ...draft, enabled: true });
+                  state.close();
+                }}
+              >
+                保存
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
+function IpQueryModal({
+  state,
+  config,
+  onSave,
+}: {
+  state: ReturnType<typeof useOverlayState>;
+  config: IpQueryConfig;
+  onSave: (v: IpQueryConfig) => void;
+}) {
+  const [draft, setDraft] = useState<IpQueryConfig>(config);
+
+  useEffect(() => {
+    if (state.isOpen) setDraft(config);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isOpen]);
+
+  return (
+    <Modal state={state}>
+      <Modal.Backdrop>
+        <Modal.Container size="lg">
+          <Modal.Dialog>
+            <Modal.CloseTrigger />
+            <Modal.Header>
+              <Modal.Heading>IP 属地查询</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body className="flex flex-col gap-4">
+              <TextField
+                value={draft.customApi.url}
+                onChange={(v) =>
+                  setDraft({ ...draft, customApi: { ...draft.customApi, url: v } })
+                }
+              >
+                <Label>API 地址</Label>
+                <Input placeholder="https://api.example.com/ip-info" />
+              </TextField>
+              <div>
+                <p className="mb-2 text-sm font-medium">请求参数</p>
+                <KeyValueEditor
+                  rows={draft.customApi.params}
+                  onChange={(params) =>
+                    setDraft({ ...draft, customApi: { ...draft.customApi, params } })
+                  }
+                  keyPlaceholder="参数名"
+                  valuePlaceholder="参数值，如 {ip}"
+                />
+              </div>
+              <StringListEditor
+                title="响应字段"
+                values={draft.customApi.responseFields}
+                onChange={(responseFields) =>
+                  setDraft({ ...draft, customApi: { ...draft.customApi, responseFields } })
+                }
+                placeholder="如 data.province"
+              />
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={() => state.close()}>
+                取消
+              </Button>
+              <Button
+                variant="primary"
+                onPress={() => {
+                  onSave({ ...draft, enabled: true });
+                  state.close();
+                }}
+              >
+                保存
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }
 
@@ -307,7 +431,7 @@ function ClearPasswordCheckbox({
         <Checkbox.Control>
           <Checkbox.Indicator />
         </Checkbox.Control>
-        清除密码（保存后失效）
+        清除密码
       </Checkbox.Content>
     </Checkbox>
   );

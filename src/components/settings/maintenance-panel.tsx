@@ -1,135 +1,156 @@
 "use client";
 
-import { AlertDialog, Button, Chip, ProgressBar, toast } from "@heroui/react";
+import { AlertDialog, Button, Card, Modal, toast, useOverlayState } from "@heroui/react";
 import { Clock, Copy, Download, RefreshCw, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { downloadBackup, restoreBackup } from "@/lib/backup";
 import { SettingsSection } from "./shared";
 import { DedupReport, type DedupResult } from "./dedup-report";
 
 type ActionKey = "rebuild" | "backup" | "restore" | "dedup" | "expiry";
+type ToastVariant = "success" | "danger" | "warning" | "default";
 
-interface RunState {
-  key: ActionKey;
-  label: string;
-  done: number;
-  total: number;
-}
-
-const CARDS: { key: ActionKey; title: string; icon: typeof RefreshCw }[] = [
-  { key: "rebuild", title: "重建索引", icon: RefreshCw },
-  { key: "backup", title: "备份数据", icon: Download },
-  { key: "restore", title: "恢复数据", icon: Upload },
-  { key: "dedup", title: "重复文件扫描", icon: Copy },
-  { key: "expiry", title: "清理过期文件", icon: Clock },
+const CARDS: { key: ActionKey; title: string; action: string; icon: typeof RefreshCw }[] = [
+  { key: "rebuild", title: "重建索引", action: "开始重建", icon: RefreshCw },
+  { key: "backup", title: "备份数据", action: "导出备份", icon: Download },
+  { key: "restore", title: "恢复数据", action: "选择文件", icon: Upload },
+  { key: "dedup", title: "重复文件扫描", action: "开始扫描", icon: Copy },
+  { key: "expiry", title: "清理过期文件", action: "立即清理", icon: Clock },
 ];
 
-/** 系统维护：索引 / 备份恢复 / 去重 / 过期清理 */
+function startToast(title: string, description?: string): string {
+  return toast(title, { isLoading: true, timeout: 0, description });
+}
+
+function updateToast(id: string, title: string, description?: string) {
+  toast.update(id, title, { isLoading: true, timeout: 0, description });
+}
+
+function finishToast(id: string, variant: ToastVariant, title: string, description?: string) {
+  toast.update(id, title, { variant, isLoading: false, timeout: 4500, description });
+}
+
+function errMessage(e: unknown, fallback: string): string {
+  return e instanceof ApiError ? e.message : e instanceof Error ? e.message : fallback;
+}
+
+/** 系统维护：索引 / 备份恢复 / 去重 / 过期清理。进度与结果均通过 HeroUI Toast / Modal 呈现 */
 export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
-  const [run, setRun] = useState<RunState | null>(null);
+  const [busy, setBusy] = useState<ActionKey | null>(null);
   const [dedup, setDedup] = useState<DedupResult | null>(null);
-  const [dedupSupported, setDedupSupported] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
+  const [scanSeq, setScanSeq] = useState(0);
+  const dedupState = useOverlayState();
   const fileRef = useRef<HTMLInputElement>(null);
-  const busy = !!run;
-
-  useEffect(() => {
-    void api
-      .dedupSupported()
-      .then((r) => setDedupSupported(r.supported !== false))
-      .catch(() => setDedupSupported(false));
-  }, []);
-
-  const start = (key: ActionKey, label: string) => setRun({ key, label, done: 0, total: 0 });
-  const report = (done: number, total: number, label: string) =>
-    setRun((prev) => (prev ? { ...prev, done, total, label } : prev));
 
   async function rebuild() {
-    start("rebuild", "正在重建索引，完成后自动刷新统计…");
+    setBusy("rebuild");
+    const id = startToast("正在重建索引…");
     try {
       await api.rebuildIndex();
       const before = Date.now();
+      let finished = false;
       for (let i = 0; i < 40; i++) {
         await new Promise((r) => setTimeout(r, 1500));
-        report(i + 1, 40, `等待索引重建完成…（${i + 1}/40）`);
+        updateToast(id, "正在重建索引…", `等待完成 ${i + 1}/40`);
         const info = await api.systemInfo().catch(() => null);
-        if (info?.success && Number(info.lastUpdated) > before - 60_000) break;
+        if (info?.success && Number(info.lastUpdated) > before - 60_000) {
+          finished = true;
+          break;
+        }
       }
-      toast.success("索引重建已提交");
-      setMessage("索引重建任务已提交，统计将在后端完成后更新。");
+      finishToast(
+        id,
+        "success",
+        "索引重建已提交",
+        finished ? undefined : "统计将在后端完成后更新",
+      );
       onRefresh();
     } catch (e) {
-      toast.danger(e instanceof ApiError ? e.message : "重建失败");
+      finishToast(id, "danger", "重建失败", errMessage(e, "重建失败"));
     } finally {
-      setRun(null);
+      setBusy(null);
     }
   }
 
   async function backup() {
-    start("backup", "正在读取全部文件记录…");
+    setBusy("backup");
+    const id = startToast("正在读取全部文件记录…");
     try {
-      const res = await downloadBackup((done, total, label) => report(done, total, label));
-      setMessage(`已导出 ${res.fileCount} 条记录：${res.fileName}`);
-      toast.success("备份文件已开始下载");
+      const res = await downloadBackup((done, total, label) =>
+        updateToast(id, label || "正在导出备份…", total ? `${done}/${total}` : undefined),
+      );
+      finishToast(id, "success", "备份已开始下载", `已导出 ${res.fileCount} 条记录：${res.fileName}`);
     } catch (e) {
-      toast.danger(e instanceof ApiError ? e.message : "备份失败");
+      finishToast(id, "danger", "备份失败", errMessage(e, "备份失败"));
     } finally {
-      setRun(null);
+      setBusy(null);
     }
   }
 
   async function restore(file: File) {
-    start("restore", "正在解析备份文件…");
+    setBusy("restore");
+    const id = startToast("正在解析备份文件…");
     try {
-      const res = await restoreBackup(file, (done, total, label) => report(done, total, label));
-      setMessage(`恢复完成：成功 ${res.restored} 条，失败 ${res.failed} 条`);
-      toast.success(`恢复完成，成功 ${res.restored} 条`);
+      const res = await restoreBackup(file, (done, total, label) =>
+        updateToast(id, label || "正在恢复数据…", total ? `${done}/${total}` : undefined),
+      );
+      finishToast(id, "success", "恢复完成", `成功 ${res.restored} 条，失败 ${res.failed} 条`);
       onRefresh();
     } catch (e) {
-      toast.danger(e instanceof ApiError ? e.message : e instanceof Error ? e.message : "恢复失败");
+      finishToast(id, "danger", "恢复失败", errMessage(e, "恢复失败"));
     } finally {
-      setRun(null);
+      setBusy(null);
     }
   }
 
   async function scan() {
-    start("dedup", "正在扫描重复文件…");
+    setBusy("dedup");
+    const id = startToast("正在扫描重复文件…");
     try {
-      const res = await api.dedupScan();
-      setDedup(res as DedupResult);
-      setMessage(
-        res.supported === false
-          ? "当前后端不支持重复文件扫描"
-          : `扫描 ${res.scanned} 个文件，发现 ${res.totalGroups} 组重复、${res.redundantCopies} 个冗余副本`,
-      );
-    } catch (e) {
-      const err = e as ApiError;
-      if (err instanceof ApiError && (err.status === 501 || /only available/i.test(err.message))) {
-        setDedupSupported(false);
-        setMessage("当前部署基于 Cloudflare Pages，不支持重复文件扫描（需 Docker / Node.js 部署）。");
-        toast.warning("当前部署不支持重复文件扫描");
+      const res = (await api.dedupScan()) as DedupResult;
+      if (res.supported === false) {
+        finishToast(id, "warning", "当前部署不支持重复文件扫描");
+        return;
+      }
+      const groups = res.totalGroups ?? res.duplicateGroups?.length ?? 0;
+      if (groups > 0) {
+        setDedup(res);
+        setScanSeq((s) => s + 1);
+        dedupState.open();
+        finishToast(
+          id,
+          "success",
+          "扫描完成",
+          `扫描 ${res.scanned} 个文件，发现 ${groups} 组重复、${res.redundantCopies} 个冗余副本`,
+        );
       } else {
-        toast.danger(err instanceof ApiError ? err.message : "扫描失败");
+        finishToast(id, "success", "扫描完成", `扫描 ${res.scanned} 个文件，未发现重复文件`);
+      }
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 501 || /only available/i.test(e.message))) {
+        finishToast(id, "warning", "当前部署不支持重复文件扫描");
+      } else {
+        finishToast(id, "danger", "扫描失败", errMessage(e, "扫描失败"));
       }
     } finally {
-      setRun(null);
+      setBusy(null);
     }
   }
 
   async function cleanupExpiry() {
-    start("expiry", "正在清理过期文件…");
+    setBusy("expiry");
+    const id = startToast("正在清理过期文件…");
     try {
       const res = await api.runExpiryCleanup();
       const deleted = res.cleanup?.deleted ?? 0;
       const failed = res.cleanup?.failed ?? 0;
-      setMessage(`过期清理完成：删除 ${deleted} 个，失败 ${failed} 个`);
-      toast.success(`已清理 ${deleted} 个过期文件`);
+      finishToast(id, "success", `已清理 ${deleted} 个过期文件`, failed ? `失败 ${failed} 个` : undefined);
       onRefresh();
     } catch (e) {
-      toast.danger(e instanceof ApiError ? e.message : "清理失败");
+      finishToast(id, "danger", "清理失败", errMessage(e, "清理失败"));
     } finally {
-      setRun(null);
+      setBusy(null);
     }
   }
 
@@ -146,59 +167,57 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CARDS.map((card) => {
           const Icon = card.icon;
-          const disabled = busy || (card.key === "dedup" && !dedupSupported);
+          const disabled = busy !== null;
           return (
-            <div key={card.key} className="flex flex-col gap-3 rounded-xl border border-border p-4">
-              <div className="flex items-start gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-secondary text-muted">
+            <Card key={card.key} className="flex-row items-center justify-between gap-3 px-3 py-2.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-default/30 text-muted">
                   <Icon className="size-4" />
                 </span>
-                <p className="min-w-0 pt-1.5 text-sm font-medium">{card.title}</p>
-              </div>
-              <div className="mt-auto">
-                {card.key === "rebuild" || card.key === "expiry" ? (
-                  <AlertDialog>
-                    <Button size="sm" variant={card.key === "rebuild" ? "primary" : "secondary"} isDisabled={disabled}>
-                      {card.key === "rebuild" ? "开始重建" : "立即清理"}
-                    </Button>
-                    <AlertDialog.Backdrop>
-                      <AlertDialog.Container>
-                        <AlertDialog.Dialog className="sm:max-w-[420px]">
-                          <AlertDialog.CloseTrigger />
-                          <AlertDialog.Header>
-                            <AlertDialog.Icon status={card.key === "rebuild" ? "accent" : "warning"} />
-                            <AlertDialog.Heading>{card.key === "rebuild" ? "重建文件索引？" : "清理过期文件？"}</AlertDialog.Heading>
-                          </AlertDialog.Header>
-                          <AlertDialog.Body>
-                            <p>
-                              {card.key === "rebuild"
-                                ? "重建期间索引会短暂不可用。"
-                                : "将立即删除所有已过期文件。"}
-                            </p>
-                          </AlertDialog.Body>
-                          <AlertDialog.Footer>
-                            <Button slot="close" variant="tertiary">
-                              取消
-                            </Button>
-                            <Button
-                              slot="close"
-                              variant={card.key === "rebuild" ? "primary" : "danger"}
-                              onPress={() => handler(card.key)}
-                            >
-                              确认
-                            </Button>
-                          </AlertDialog.Footer>
-                        </AlertDialog.Dialog>
-                      </AlertDialog.Container>
-                    </AlertDialog.Backdrop>
-                  </AlertDialog>
-                ) : (
-                  <Button size="sm" variant="secondary" isDisabled={disabled} onPress={() => handler(card.key)}>
-                    {card.key === "backup" ? "导出备份" : card.key === "restore" ? "选择备份文件" : "开始扫描"}
+                <span className="truncate text-sm font-medium">{card.title}</span>
+              </span>
+              {card.key === "rebuild" || card.key === "expiry" ? (
+                <AlertDialog>
+                  <Button size="sm" variant={card.key === "rebuild" ? "primary" : "secondary"} isDisabled={disabled}>
+                    {card.action}
                   </Button>
-                )}
-              </div>
-            </div>
+                  <AlertDialog.Backdrop>
+                    <AlertDialog.Container>
+                      <AlertDialog.Dialog className="sm:max-w-[420px]">
+                        <AlertDialog.CloseTrigger />
+                        <AlertDialog.Header>
+                          <AlertDialog.Icon status={card.key === "rebuild" ? "accent" : "warning"} />
+                          <AlertDialog.Heading>{card.key === "rebuild" ? "重建文件索引？" : "清理过期文件？"}</AlertDialog.Heading>
+                        </AlertDialog.Header>
+                        <AlertDialog.Body>
+                          <p>
+                            {card.key === "rebuild"
+                              ? "重建期间索引会短暂不可用。"
+                              : "将立即删除所有已过期文件。"}
+                          </p>
+                        </AlertDialog.Body>
+                        <AlertDialog.Footer>
+                          <Button slot="close" variant="tertiary">
+                            取消
+                          </Button>
+                          <Button
+                            slot="close"
+                            variant={card.key === "rebuild" ? "primary" : "danger"}
+                            onPress={() => handler(card.key)}
+                          >
+                            确认
+                          </Button>
+                        </AlertDialog.Footer>
+                      </AlertDialog.Dialog>
+                    </AlertDialog.Container>
+                  </AlertDialog.Backdrop>
+                </AlertDialog>
+              ) : (
+                <Button size="sm" variant="secondary" isDisabled={disabled} onPress={() => handler(card.key)}>
+                  {card.action}
+                </Button>
+              )}
+            </Card>
           );
         })}
       </div>
@@ -215,25 +234,25 @@ export function MaintenancePanel({ onRefresh }: { onRefresh: () => void }) {
         }}
       />
 
-      {run && (
-        <div className="rounded-xl border border-border bg-surface-secondary p-3">
-          <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-            <span className="text-muted">{run.label}</span>
-            <Chip size="sm" variant="soft">
-              {run.total ? `${Math.round((run.done / run.total) * 100)}%` : "处理中"}
-            </Chip>
-          </div>
-          <ProgressBar aria-label="维护进度" value={run.total ? (run.done / run.total) * 100 : undefined} isIndeterminate={!run.total}>
-            <ProgressBar.Track>
-              <ProgressBar.Fill />
-            </ProgressBar.Track>
-          </ProgressBar>
-        </div>
+      {dedup && (
+        <Modal state={dedupState}>
+          <Modal.Backdrop>
+            <Modal.Container size="lg">
+              <Modal.Dialog>
+                <Modal.CloseTrigger />
+                <Modal.Header>
+                  <Modal.Heading>重复文件扫描</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>
+                  <div className="max-h-[60vh] overflow-y-auto pr-1">
+                    <DedupReport key={scanSeq} report={dedup} onDeleted={onRefresh} />
+                  </div>
+                </Modal.Body>
+              </Modal.Dialog>
+            </Modal.Container>
+          </Modal.Backdrop>
+        </Modal>
       )}
-
-      {message && !run && <p className="text-muted text-xs">{message}</p>}
-
-      {dedup && <DedupReport report={dedup} onDeleted={onRefresh} />}
     </SettingsSection>
   );
 }
